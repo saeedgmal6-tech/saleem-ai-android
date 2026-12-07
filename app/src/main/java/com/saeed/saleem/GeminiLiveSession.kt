@@ -27,6 +27,7 @@ class GeminiLiveSession(
     private val apiKey: String,
     private val onStatus: (String) -> Unit,
     private val onTranscript: (String, Boolean) -> Unit,
+    private val onToolCall: (String, JSONObject) -> String,
     private val onError: (String) -> Unit
 ) {
     companion object {
@@ -123,7 +124,8 @@ class GeminiLiveSession(
                                     .put("prebuiltVoiceConfig", JSONObject().put("voiceName", "Aoede")))))
                         .put("systemInstruction", JSONObject().put("parts",
                             org.json.JSONArray().put(JSONObject().put("text",
-                                "أنت سليم، مساعد شخصي مصري. تحدث باللهجة المصرية الطبيعية وباختصار ووضوح. استمع للمستخدم ورد بصوت طبيعي. استمر في المحادثة ولا تطلب منه تكرار كلامه بلا داعٍ. نفّذ فقط الأوامر التي تستطيع تنفيذها فعلاً، ولا تدّعِ تنفيذ شيء لم تنفذه. إذا قاطعك المستخدم فتوقف فوراً واستمع إليه."))))
+                                "أنت سليم، مساعد شخصي مصري. تحدث باللهجة المصرية الطبيعية وباختصار ووضوح. استمع للمستخدم ورد بصوت طبيعي. استمر في المحادثة ولا تطلب منه تكرار كلامه بلا داعٍ. استخدم الأدوات المتاحة لتنفيذ فتح التطبيقات والبحث والتذكيرات وتغيير حركة الشخصية عند طلب المستخدم ذلك. لا تدّعِ تنفيذ شيء لم تنفذه. إذا قاطعك المستخدم فتوقف فوراً واستمع إليه."))))
+                        .put("tools", buildLiveTools())
                         .put("inputAudioTranscription", JSONObject())
                         .put("outputAudioTranscription", JSONObject()))
                 webSocket.send(setup.toString())
@@ -149,9 +151,73 @@ class GeminiLiveSession(
         })
     }
 
+    private fun buildLiveTools(): org.json.JSONArray {
+        val declarations = org.json.JSONArray()
+        declarations.put(JSONObject()
+            .put("name", "open_app")
+            .put("description", "Open an installed app on the user's phone.")
+            .put("parameters", JSONObject()
+                .put("type", "OBJECT")
+                .put("properties", JSONObject().put("app", JSONObject()
+                    .put("type", "STRING")
+                    .put("enum", org.json.JSONArray(listOf("youtube", "whatsapp", "gmail", "maps", "chrome")))))
+                .put("required", org.json.JSONArray().put("app"))))
+        declarations.put(JSONObject()
+            .put("name", "web_search")
+            .put("description", "Open a Google search for the user's query.")
+            .put("parameters", JSONObject()
+                .put("type", "OBJECT")
+                .put("properties", JSONObject().put("query", JSONObject().put("type", "STRING")))
+                .put("required", org.json.JSONArray().put("query"))))
+        declarations.put(JSONObject()
+            .put("name", "set_reminder")
+            .put("description", "Schedule a reminder after a number of seconds.")
+            .put("parameters", JSONObject()
+                .put("type", "OBJECT")
+                .put("properties", JSONObject()
+                    .put("seconds", JSONObject().put("type", "INTEGER"))
+                    .put("message", JSONObject().put("type", "STRING")))
+                .put("required", org.json.JSONArray(listOf("seconds", "message"))))
+        declarations.put(JSONObject()
+            .put("name", "avatar_action")
+            .put("description", "Change the avatar animation to walk, dance, or idle.")
+            .put("parameters", JSONObject()
+                .put("type", "OBJECT")
+                .put("properties", JSONObject().put("action", JSONObject()
+                    .put("type", "STRING")
+                    .put("enum", org.json.JSONArray(listOf("walk", "dance", "idle")))))
+                .put("required", org.json.JSONArray().put("action"))))
+        return org.json.JSONArray().put(JSONObject().put("functionDeclarations", declarations))
+    }
+
+    private fun handleToolCalls(root: JSONObject) {
+        val toolCall = root.optJSONObject("toolCall") ?: root.optJSONObject("tool_call") ?: return
+        val calls = toolCall.optJSONArray("functionCalls") ?: toolCall.optJSONArray("function_calls") ?: return
+        val responses = org.json.JSONArray()
+        for (index in 0 until calls.length()) {
+            val call = calls.optJSONObject(index) ?: continue
+            val name = call.optString("name")
+            val id = call.optString("id")
+            val args = call.optJSONObject("args") ?: JSONObject()
+            val result = try { onToolCall(name, args) } catch (e: Exception) {
+                e.message ?: "تعذر تنفيذ الأمر."
+            }
+            responses.put(JSONObject()
+                .put("id", id)
+                .put("name", name)
+                .put("response", JSONObject().put("result", result)))
+        }
+        if (responses.length() > 0) {
+            socket?.send(JSONObject()
+                .put("toolResponse", JSONObject().put("functionResponses", responses))
+                .toString())
+        }
+    }
+
     private fun handleServerMessage(raw: String) {
         try {
             val root = JSONObject(raw)
+            handleToolCalls(root)
             if (root.has("setupComplete") || root.has("setup_complete")) {
                 if (setupReady.compareAndSet(false, true)) {
                     startAudioPipelines()
