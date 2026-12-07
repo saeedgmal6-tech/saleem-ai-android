@@ -291,6 +291,7 @@ class WakeWordService : Service(), RecognitionListener {
         val key = ApiKeyVault.read(this)
         if (key.isNullOrBlank()) {
             notifyLiveStatus("أضف مفتاح Gemini API من إعدادات سليم أولاً.")
+            speakFallback("محتاج تضيف مفتاح Gemini من إعدادات سليم الأول.")
             val open = Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             try { startActivity(open) } catch (_: Exception) {}
