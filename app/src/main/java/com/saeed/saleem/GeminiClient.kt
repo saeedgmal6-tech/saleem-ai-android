@@ -143,25 +143,32 @@ object GeminiClient {
     // Launch independent model requests together. The first valid answer wins;
     // failed, unavailable, overloaded, or empty models are skipped automatically.
     private fun generateWithModelPool(key: String, body: JSONObject): JSONObject {
-        val completion = ExecutorCompletionService<JSONObject>(executor)
-        CHAT_MODELS.forEach { model ->
-            completion.submit(java.util.concurrent.Callable {
-                requestJson(key, model, JSONObject(body.toString()))
-            })
-        }
         val errors = mutableListOf<String>()
-        repeat(CHAT_MODELS.size) {
-            try {
-                val response = completion.take().get()
-                val candidate = response.optJSONArray("candidates")?.optJSONObject(0)
-                val parts = candidate?.optJSONObject("content")?.optJSONArray("parts")
-                if (candidate != null && parts != null && parts.length() > 0) {
-                    return response
+        // Two models race together; the next pair is used only if both fail.
+        val modelWaves = listOf(
+            listOf(CHAT_MODELS[0], CHAT_MODELS[1]),
+            listOf(CHAT_MODELS[2], CHAT_MODELS[3])
+        )
+        for (wave in modelWaves) {
+            val completion = ExecutorCompletionService<JSONObject>(executor)
+            wave.forEach { model ->
+                completion.submit(java.util.concurrent.Callable {
+                    requestJson(key, model, JSONObject(body.toString()))
+                })
+            }
+            repeat(wave.size) {
+                try {
+                    val response = completion.take().get()
+                    val candidate = response.optJSONArray("candidates")?.optJSONObject(0)
+                    val parts = candidate?.optJSONObject("content")?.optJSONArray("parts")
+                    if (candidate != null && parts != null && parts.length() > 0) {
+                        return response
+                    }
+                    errors.add("أحد نماذج Gemini رجع استجابة فارغة.")
+                } catch (e: Exception) {
+                    val cause = e.cause ?: e
+                    errors.add(cause.message ?: "تعذر الوصول إلى أحد نماذج Gemini.")
                 }
-                errors.add("أحد نماذج Gemini رجع استجابة فارغة.")
-            } catch (e: Exception) {
-                val cause = e.cause ?: e
-                errors.add(cause.message ?: "تعذر الوصول إلى أحد نماذج Gemini.")
             }
         }
         throw IllegalStateException(
