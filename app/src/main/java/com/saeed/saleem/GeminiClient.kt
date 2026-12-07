@@ -174,6 +174,12 @@ object GeminiClient {
             JSONObject().put("type", "OBJECT")
                 .put("properties", JSONObject().put("query", JSONObject().put("type", "STRING")))
                 .put("required", JSONArray().put("query"))))
+        declarations.put(functionDeclaration("avatar_action", "Change Saleem's avatar animation when the user asks it to walk, dance, or stop.",
+            JSONObject().put("type", "OBJECT")
+                .put("properties", JSONObject().put("action", JSONObject()
+                    .put("type", "STRING")
+                    .put("enum", JSONArray(listOf("walk", "dance", "idle")))))
+                .put("required", JSONArray().put("action"))))
         declarations.put(functionDeclaration("set_reminder", "Schedule a reminder after a number of seconds.",
             JSONObject().put("type", "OBJECT")
                 .put("properties", JSONObject()
@@ -189,7 +195,7 @@ object GeminiClient {
     private fun generateContent(key: String, contents: JSONArray, tools: JSONArray): JSONObject {
         val body = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put(
-                "text", "أنت سليم، مساعد شخصي مصري تتحدث باللهجة المصرية الطبيعية. كن ودوداً ومباشراً وافهم سياق الحديث. استخدم الأدوات لتنفيذ طلبات فتح التطبيقات والبحث والتذكير عندما يطلب المستخدم ذلك بوضوح. لا تدّعِ تنفيذ شيء لم تنفذه. لا تنفذ إرسال رسائل أو اتصالات أو مشتريات. أجب بالعربية المصرية ما لم يطلب المستخدم غير ذلك."
+                "text", "أنت سليم، مساعد شخصي مصري تتحدث باللهجة المصرية الطبيعية. كن ودوداً ومباشراً وافهم سياق الحديث. استخدم الأدوات لتنفيذ طلبات فتح التطبيقات والبحث والتذكير عندما يطلب المستخدم ذلك بوضوح. لا تدّعِ تنفيذ شيء لم تنفذه. استخدم avatar_action عندما يطلب المستخدم تغيير حركة الشخصية مثل المشي أو الرقص أو التوقف. لا تنفذ إرسال رسائل أو اتصالات أو مشتريات. أجب بالعربية المصرية ما لم يطلب المستخدم غير ذلك."
             ))))
             .put("contents", contents)
             .put("tools", tools)
@@ -316,6 +322,18 @@ object GeminiClient {
                 val uri = Uri.parse("https://www.google.com/search?q=" + Uri.encode(query))
                 context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 "تم فتح البحث."
+            }
+            "avatar_action" -> {
+                val action = args.optString("action", "idle")
+                val state = if (action in listOf("walk", "dance")) action else "idle"
+                context.sendBroadcast(Intent(WakeWordService.ACTION_AVATAR_STATE)
+                    .setPackage(context.packageName)
+                    .putExtra(WakeWordService.EXTRA_STATE, state))
+                when (state) {
+                    "walk" -> "بدأت أمشي قدامك."
+                    "dance" -> "يلا نرقص!"
+                    else -> "وقفت الحركة."
+                }
             }
             "set_reminder" -> {
                 val seconds = args.optInt("seconds", 0)
