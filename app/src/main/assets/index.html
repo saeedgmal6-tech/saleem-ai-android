@@ -110,7 +110,7 @@ try{
 }catch(e){status('وضع عرض مبسط')}
 function say(text){$('#reply').textContent=text;if(window.SaleemAndroid){try{window.SaleemAndroid.speak(text);return}catch(e){}}}
 function openApp(name){if(window.SaleemAndroid){window.SaleemAndroid.openApp(name);return true}return false}
-function askAi(prompt){status('سليم بيفكر…');if(window.SaleemAndroid){window.SaleemAndroid.askAi(prompt)}else onAiReply('الذكاء الاصطناعي متاح داخل تطبيق أندرويد بعد إضافة مفتاح API.')}
+function askAi(prompt){status('متصل');if(window.SaleemAndroid){window.SaleemAndroid.askAi(prompt)}else onAiReply('الذكاء الاصطناعي متاح داخل تطبيق أندرويد بعد إضافة مفتاح API.')}
 function handle(raw){
  let c=(raw||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').trim();if(!c)return;
  status('بنفذ الأمر…');
