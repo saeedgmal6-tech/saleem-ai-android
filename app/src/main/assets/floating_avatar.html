@@ -43,14 +43,17 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   cylinder(leftArm,0,-.25,0,.1,.13,.52,jacket);cylinder(leftArm,0,-.53,.005,.1,.1,.12,shirt);sphere(leftArm,0,-.66,.02,.1,.13,.1,skin);
   rightArm=new THREE.Group();rightArm.position.set(.43,1.35,0);body.add(rightArm);
   cylinder(rightArm,0,-.25,0,.1,.13,.52,jacket);cylinder(rightArm,0,-.53,.005,.1,.1,.12,shirt);sphere(rightArm,0,-.66,.02,.1,.13,.1,skin);
-  for(const x of [-.2,.2]){cylinder(body,x,.3,0,.13,.15,.7,pants);sphere(body,x,-.1,.1,.14,.09,.24,shoe)}
+  const legLeft=new THREE.Group();legLeft.position.set(-.2,.65,0);body.add(legLeft);
+  cylinder(legLeft,0,-.35,0,.13,.15,.7,pants);sphere(legLeft,0,-.72,.1,.14,.09,.24,shoe);
+  const legRight=new THREE.Group();legRight.position.set(.2,.65,0);body.add(legRight);
+  cylinder(legRight,0,-.35,0,.13,.15,.7,pants);sphere(legRight,0,-.72,.1,.14,.09,.24,shoe)
   cloud=new THREE.Group();scene.add(cloud);const cloudMat=material(0x85899c);
   sphere(cloud,-.22,2.8,0,.28,.18,.2,cloudMat);sphere(cloud,0,2.88,0,.34,.22,.22,cloudMat);sphere(cloud,.24,2.8,0,.25,.17,.2,cloudMat);cloud.visible=false;
   const dropMat=new THREE.MeshBasicMaterial({color:0x77bce8});
   for(let i=0;i<8;i++){const d=new THREE.Mesh(new THREE.ConeGeometry(.025,.13,8),dropMat);d.position.set(-.27+(i%4)*.18,2.55-Math.floor(i/4)*.22,0);cloud.add(d);rain.push(d)}
   const resize=()=>{const w=canvas.clientWidth||130,h=canvas.clientHeight||180;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};new ResizeObserver(resize).observe(document.body);resize();
   clock=new THREE.Clock();
-  const animate=()=>{requestAnimationFrame(animate);const t=clock.getElapsedTime();body.position.y=.02+Math.sin(t*1.8)*(mood==='dance'?.12:.025);head.rotation.y=Math.sin(t*.6)*.08;leftArm.rotation.z=mood==='dance'?Math.sin(t*5)*.65:Math.sin(t*1.7)*.025;rightArm.rotation.z=mood==='dance'?-Math.sin(t*5)*.65:-Math.sin(t*1.7)*.025;body.rotation.z=mood==='dance'?Math.sin(t*2.5)*.12:0;cloud.visible=mood==='sad';rain.forEach((d,i)=>{d.position.y=2.55-Math.floor(i/4)*.22-((t*.65+i*.13)%0.45)});renderer.render(scene,camera)};animate();
+  const animate=()=>{requestAnimationFrame(animate);const t=clock.getElapsedTime();body.position.y=.02+Math.sin(t*1.8)*(mood==='dance'?.12:mood==='walk'?.07:.025);body.position.x=mood==='walk'?Math.sin(t*2.5)*.08:0;head.rotation.y=Math.sin(t*.6)*.08;leftArm.rotation.z=mood==='dance'?Math.sin(t*5)*.65:mood==='walk'?Math.sin(t*8)*.22:Math.sin(t*1.7)*.025;rightArm.rotation.z=mood==='dance'?-Math.sin(t*5)*.65:mood==='walk'?-Math.sin(t*8)*.22:-Math.sin(t*1.7)*.025;legLeft.rotation.x=mood==='walk'?Math.sin(t*8)*.62:0;legRight.rotation.x=mood==='walk'?-Math.sin(t*8)*.62:0;body.rotation.z=mood==='dance'?Math.sin(t*2.5)*.12:0;cloud.visible=mood==='sad';rain.forEach((d,i)=>{d.position.y=2.55-Math.floor(i/4)*.22-((t*.65+i*.13)%0.45)});renderer.render(scene,camera)};animate();
  }catch(e){document.body.style.background='rgba(28,18,40,.35)'}
  window.setMood=(value)=>{mood=value||'idle'};
  window.SaleemOverlay={tap:()=>{try{if(window.AndroidOverlay)window.AndroidOverlay.open()}catch(e){}}};
