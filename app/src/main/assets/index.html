@@ -2,19 +2,25 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1b1030"><title>سليم | SALEEM AI</title>
+<meta name="theme-color" content="#17101f"><title>سليم | SALEEM AI</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1b1030;color:#fff4e7;font-family:system-ui,'Noto Sans Arabic',sans-serif}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#3a2845 0%,#17101f 64%);color:#fff4e7;font-family:system-ui,'Noto Sans Arabic',sans-serif}
 #scene{position:fixed;inset:0;width:100%;height:100%}
-header{position:fixed;top:env(safe-area-inset-top,8px);left:0;right:0;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;font-weight:800}
-#status{font-size:12px;border:1px solid #ffffff35;border-radius:20px;padding:6px 12px;background:#211632}
-#reply{position:fixed;top:82px;left:5%;right:5%;padding:12px 16px;border-radius:18px;background:#180f2dcc;border:1px solid #ffffff30;line-height:1.7;min-height:52px;backdrop-filter:blur(10px)}
-#dock{position:fixed;bottom:0;left:0;right:0;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));background:#170f25eF;border-top:1px solid #ffffff25}
-#shortcuts{display:flex;gap:7px;overflow:auto;padding-bottom:9px}
-button{font:inherit;cursor:pointer}#shortcuts button{white-space:nowrap;background:#ffffff12;border:1px solid #ffffff30;color:#fff;border-radius:20px;padding:7px 12px}
+header{position:fixed;top:env(safe-area-inset-top,8px);left:0;right:0;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;font-weight:800;z-index:2}
+#status{font-size:11px;border:1px solid #ffffff35;border-radius:20px;padding:6px 12px;background:#211632}
+#reply{position:fixed;top:78px;left:5%;right:5%;padding:12px 16px;border-radius:18px;background:#180f2dcc;border:1px solid #ffffff30;line-height:1.7;min-height:52px;backdrop-filter:blur(10px);z-index:2}
+#dock{position:fixed;bottom:0;left:0;right:0;padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px));background:#170f25ed;border-top:1px solid #ffffff25;z-index:3}
+#shortcuts{display:flex;gap:7px;overflow:auto;padding:3px 0 9px}
+button{font:inherit;cursor:pointer}#shortcuts button{white-space:nowrap;background:#ffffff12;border:1px solid #ffffff30;color:#fff;border-radius:20px;padding:7px 12px;font-size:12px}
 #entry{display:flex;gap:8px}input{flex:1;min-width:0;background:#ffffff12;border:1px solid #ffffff35;border-radius:13px;padding:12px;color:white;font:inherit;font-size:16px}
 #entry button{border:0;border-radius:13px;padding:0 16px;background:#ffb454;color:#24142f;font-weight:800}
-#mic{width:48px;background:#5d347e!important;color:white!important}
+#mic{width:48px;background:#6c4389!important;color:white!important;font-size:19px}
+#settings{margin-top:7px;border-top:1px solid #ffffff1c;padding-top:6px;font-size:12px}
+#settings summary{cursor:pointer;color:#e6c9a8;padding:5px}
+#settingsPanel{display:grid;grid-template-columns:1fr auto;gap:7px;padding:7px 0}
+#apiKey{direction:ltr;text-align:left;font-size:13px}
+.smallBtn{border:1px solid #ffffff30;border-radius:10px;background:#ffffff14;color:white;padding:8px 10px}
+#keyHint{grid-column:1/-1;color:#cbbbd4;font-size:11px;line-height:1.6}
 #start{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#130b20eF;text-align:center;padding:25px}
 #start section{max-width:340px}h1{font-size:32px;margin:0 0 8px}p{line-height:1.8;opacity:.86}
 #go{border:0;border-radius:15px;background:#ffb454;color:#24142f;padding:12px 42px;font-size:19px;font-weight:900}
@@ -23,60 +29,113 @@ button{font:inherit;cursor:pointer}#shortcuts button{white-space:nowrap;backgrou
 <body>
 <canvas id="scene"></canvas>
 <header><span>سليم | SALEEM AI</span><span id="status">جاهز</span></header>
-<div id="reply">أهلاً! أنا سليم. اكتبلي أو ناديني: «يا سليم».</div>
+<div id="reply">أهلاً! أنا سليم. اضغط زر السماعة أو ناديني: «يا سليم».</div>
 <div id="dock">
  <div id="shortcuts">
   <button data-c="افتح يوتيوب">▶ يوتيوب</button><button data-c="افتح واتساب">واتساب</button><button data-c="افتح جيميل">جيميل</button><button data-c="افتح الخرائط">الخرائط</button><button data-c="ابحث عن أخبار اليوم">بحث</button><button data-c="فكرني بعد 5 دقائق">تذكير 5 د</button>
+  <button id="assistantRole">ربط زر السماعة</button>
  </div>
  <div id="entry"><button id="mic" aria-label="تحدث">🎙</button><input id="input" placeholder="اكتب أمرك لسليم…"><button id="send">إرسال</button></div>
+ <details id="settings">
+  <summary>إعدادات الذكاء الاصطناعي والصوت</summary>
+  <div id="settingsPanel">
+   <input id="apiKey" type="password" autocomplete="off" placeholder="الصق مفتاح OpenAI API هنا">
+   <button class="smallBtn" id="saveKey">حفظ المفتاح</button>
+   <button class="smallBtn" id="clearKey">مسح المفتاح</button>
+   <span id="keyHint">المفتاح يُشفّر ويُحفظ على هذا الهاتف فقط. لا ترسله في المحادثة ولا تضعه في GitHub. بعد الحفظ، يستخدم سليم OpenAI للفهم وصوتًا طبيعيًا.</span>
+  </div>
+ </details>
 </div>
-<div id="start"><section><h1>أهلاً بيك 👋</h1><p>أنا سليم، مساعدك الصوتي. أقدر أسمع نداء «يا سليم»، أفتح تطبيقاتك، أبحث على الويب وأضبط تذكيرات بسيطة.</p><button id="go">ابدأ</button></section></div>
+<div id="start"><section><h1>أهلاً بيك 👋</h1><p>أنا سليم، مساعدك الشخصي. تقدر تكلمني من ميكروفون السماعة، أو تضغط زر المساعد بعد تعييني كمساعد افتراضي.</p><button id="go">ابدأ</button></section></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=s=>document.querySelector(s),status=s=>$('#status').textContent=s;
-const canvas=$('#scene');let renderer,scene,camera,avatar,head,armL,armR,legL,legR,clock;
+const canvas=$('#scene');let renderer,scene,camera,avatar,head,armL,armR,clock;
 try{
  renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));
- scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);camera.position.set(0,1.8,8);camera.lookAt(0,1.4,0);
- scene.add(new THREE.HemisphereLight(0xffe3c6,0x29143d,1.4));let light=new THREE.DirectionalLight(0xffc17a,2);light.position.set(3,5,5);scene.add(light);
- const mat=(c,r=.65)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
- const skin=mat(0xc88d6b),hair=mat(0x201813),coat=mat(0x26222e),shirt=mat(0xf0e7dc),pants=mat(0x171521),shoe=mat(0x09090e);
- const sphere=(p,r,m,x,y,z)=>{let o=new THREE.Mesh(new THREE.SphereGeometry(r,24,16),m);o.position.set(x,y,z);p.add(o);return o};
- const box=(p,w,h,d,m,x,y,z)=>{let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);p.add(o);return o};
+ scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(34,innerWidth/innerHeight,.1,100);camera.position.set(0,1.65,8.6);camera.lookAt(0,1.35,0);
+ scene.add(new THREE.HemisphereLight(0xffe8d8,0x24152e,1.5));
+ let keyLight=new THREE.DirectionalLight(0xffd2a0,2.1);keyLight.position.set(-3,5,5);scene.add(keyLight);
+ let rim=new THREE.DirectionalLight(0x8d6ca8,1.1);rim.position.set(3,3,-4);scene.add(rim);
+ const mat=(c,r=.72,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:metal});
+ const skin=mat(0xb97858,.82),skinLight=mat(0xd39470),hair=mat(0x211713),hairHi=mat(0x33221b),jacket=mat(0x24212b,.8),shirt=mat(0xe9e1d7),tie=mat(0x98633f),pants=mat(0x181720),shoe=mat(0x09090d,.45),white=mat(0xf8f3eb),iris=mat(0x4a3024),black=mat(0x100d0c,.3);
+ const ell=(p,x,y,z,sx,sy,sz,m)=>{let o=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);p.add(o);return o};
+ const cyl=(p,x,y,z,rt,rb,h,m)=>{let o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,24),m);o.position.set(x,y,z);p.add(o);return o};
+ const box=(p,x,y,z,w,h,d,m)=>{let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);p.add(o);return o};
  avatar=new THREE.Group();scene.add(avatar);
- box(avatar,.72,.9,.38,coat,0,1.55,0);box(avatar,.32,.78,.12,shirt,0,1.57,.22);
- head=new THREE.Group();head.position.y=2.25;avatar.add(head);sphere(head,.43,skin,0,0,0);sphere(head,.44,hair,0,.2,-.06);
- box(head,.16,.035,.025,mat(0x171016),-.16,.02,.39);box(head,.16,.035,.025,mat(0x171016),.16,.02,.39);
- sphere(head,.045,mat(0x171016),-.16,.02,.415);sphere(head,.045,mat(0x171016),.16,.02,.415);
- armL=new THREE.Group();armL.position.set(-.48,1.88,0);avatar.add(armL);box(armL,.19,.7,.2,coat,0,-.32,0);sphere(armL,.12,skin,0,-.72,0);
- armR=new THREE.Group();armR.position.set(.48,1.88,0);avatar.add(armR);box(armR,.19,.7,.2,coat,0,-.32,0);sphere(armR,.12,skin,0,-.72,0);
- legL=new THREE.Group();legL.position.set(-.2,1.12,0);avatar.add(legL);box(legL,.22,.82,.24,pants,0,-.35,0);box(legL,.27,.15,.42,shoe,0,-.78,.08);
- legR=new THREE.Group();legR.position.set(.2,1.12,0);avatar.add(legR);box(legR,.22,.82,.24,pants,0,-.35,0);box(legR,.27,.15,.42,shoe,0,-.78,.08);
- let floor=new THREE.Mesh(new THREE.CircleGeometry(1.05,32),new THREE.MeshBasicMaterial({color:0x090613,transparent:true,opacity:.35}));floor.rotation.x=-Math.PI/2;floor.position.y=.03;scene.add(floor);
- function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.position.z=innerWidth<600?8.8:7;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();
- clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let t=clock.getElapsedTime();avatar.position.y=.05+Math.sin(t*2)*.045;head.rotation.y=Math.sin(t*.7)*.12;armL.rotation.x=Math.sin(t*2)*.08;armR.rotation.x=-Math.sin(t*2)*.08;legL.rotation.x=Math.sin(t*2)*.05;legR.rotation.x=-Math.sin(t*2)*.05;renderer.render(scene,camera)}animate();
+ // Torso, neck and tailored jacket
+ box(avatar,0,1.56,0,.78,.92,.38,jacket);
+ box(avatar,0,1.57,.205,.37,.77,.045,shirt);
+ cyl(avatar,0,2.04,0,.13,.13,.22,skin);
+ // Jacket lapels and tie
+ let lapelL=box(avatar,-.17,1.77,.235,.19,.48,.035,jacket);lapelL.rotation.z=-.28;
+ let lapelR=box(avatar,.17,1.77,.235,.19,.48,.035,jacket);lapelR.rotation.z=.28;
+ let knot= new THREE.Mesh(new THREE.ConeGeometry(.065,.12,4),tie);knot.position.set(0,1.88,.25);avatar.add(knot);
+ let tieBody=box(avatar,0,1.63,.25,.07,.32,.025,tie);
+ // Head with ears, jaw, eyes, brows, nose and mouth
+ head=new THREE.Group();head.position.set(0,2.37,.02);avatar.add(head);
+ ell(head,0,0,0,.37,.47,.32,skin);
+ ell(head,0,-.19,.025,.29,.22,.285,skinLight);
+ ell(head,-.37,-.02,0,.075,.12,.075,skin);ell(head,.37,-.02,0,.075,.12,.075,skin);
+ // Hair cap and side locks
+ ell(head,0,.29,-.025,.38,.22,.33,hair);
+ ell(head,-.29,.14,.06,.105,.23,.23,hair);
+ ell(head,.29,.14,.06,.105,.23,.23,hair);
+ for(let i=0;i<7;i++){let x=-.27+i*.09;ell(head,x,.39+Math.sin(i*.8)*.035,.08,.075,.105,.12,i%2?hair:hairHi)}
+ // eyes and eyebrows
+ for(const x of [-.135,.135]){
+  ell(head,x,.035,.282,.075,.047,.026,white);
+  ell(head,x,.035,.308,.028,.033,.014,iris);
+  ell(head,x,.035,.32,.013,.019,.009,black);
+  let brow=box(head,x,.12,.285,.13,.025,.035,hair);brow.rotation.z=x<0?-.08:.08;
+ }
+ // Nose and mouth
+ ell(head,0,-.055,.315,.045,.075,.07,skinLight);
+ ell(head,0,-.205,.286,.095,.025,.018,mat(0x78413b));
+ ell(head,-.04,-.27,.245,.035,.012,.012,mat(0x85534a));ell(head,.04,-.27,.245,.035,.012,.012,mat(0x85534a));
+ // Arms with cuffs and hands
+ armL=new THREE.Group();armL.position.set(-.43,1.9,0);avatar.add(armL);
+ cyl(armL,0,-.29,0,.105,.13,.57,jacket);cyl(armL,0,-.59,.005,.105,.105,.12,shirt);ell(armL,0,-.73,.02,.105,.14,.105,skin);
+ armR=new THREE.Group();armR.position.set(.43,1.9,0);avatar.add(armR);
+ cyl(armR,0,-.29,0,.105,.13,.57,jacket);cyl(armR,0,-.59,.005,.105,.105,.12,shirt);ell(armR,0,-.73,.02,.105,.14,.105,skin);
+ // Legs and shoes
+ for(const x of [-.2,.2]){
+  cyl(avatar,x,.73,0,.13,.15,.77,pants);
+  ell(avatar,x,.18,.11,.145,.1,.27,shoe);
+  box(avatar,x,.2,.28,.2,.07,.04,mat(0x2a272d,.45));
+ }
+ let floor=new THREE.Mesh(new THREE.CircleGeometry(1.0,48),new THREE.MeshBasicMaterial({color:0x090613,transparent:true,opacity:.42}));floor.rotation.x=-Math.PI/2;floor.position.y=.025;scene.add(floor);
+ function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.position.z=innerWidth<600?8.6:7.2;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+ clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let t=clock.getElapsedTime();avatar.position.y=.035+Math.sin(t*1.7)*.025;head.rotation.y=Math.sin(t*.55)*.09;armL.rotation.z=Math.sin(t*1.7)*.025;armR.rotation.z=-Math.sin(t*1.7)*.025;renderer.render(scene,camera)}animate();
 }catch(e){status('وضع عرض مبسط')}
-function say(text){$('#reply').textContent=text;if(window.SaleemAndroid){try{window.SaleemAndroid.speak(text);return}catch(e){}}if('speechSynthesis'in window){speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(text);u.lang='ar-EG';u.rate=.92;speechSynthesis.speak(u)}}
-function openApp(name){if(window.SaleemAndroid){window.SaleemAndroid.openApp(name);return true}const urls={youtube:'https://youtube.com',whatsapp:'https://web.whatsapp.com',gmail:'https://mail.google.com',maps:'https://maps.google.com',chrome:'https://google.com'};if(urls[name]){window.open(urls[name],'_blank');return true}return false}
-function handle(raw){let c=(raw||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').trim();if(!c)return;
- status('بنـفذ الأمر…');
- if(c.includes('افتح')&&c.includes('يوتيوب')){openApp('youtube');say('حاضر، بفتح يوتيوب.')}
- else if(c.includes('افتح')&&c.includes('واتساب')){openApp('whatsapp');say('حاضر، بفتح واتساب.')}
- else if(c.includes('افتح')&&(c.includes('جيميل')||c.includes('gmail'))){openApp('gmail');say('حاضر، بفتح جيميل.')}
- else if(c.includes('افتح')&&c.includes('خرائط')){openApp('maps');say('حاضر، بفتح الخرائط.')}
- else if(c.includes('افتح')&&c.includes('كروم')){openApp('chrome');say('حاضر، بفتح كروم.')}
- else if(c.includes('ابحث عن')){let q=c.split('ابحث عن').pop().trim();let url='https://www.google.com/search?q='+encodeURIComponent(q);if(window.SaleemAndroid)window.SaleemAndroid.openUrl(url);else window.open(url,'_blank');say('بدور لك على '+q)}
- else if(c.includes('فكرني')||c.includes('نبهني')||c.includes('منبه')){let m=c.match(/(\d+)\s*(ثانيه|ثواني|دقيقه|دقايق|دقائق|ساعه|ساعات)?/);if(m&&window.SaleemAndroid){let n=Number(m[1]),u=m[2]||'دقيقه',s=n*(u.startsWith('ث')?1:u.startsWith('ساع')?3600:60);window.SaleemAndroid.setReminder(s,'موعد التذكير');say('تمام، هفكرك بعد '+n+' '+u)}else say('قول لي المدة بالأرقام، مثال فكرني بعد 5 دقائق.')}
- else if(c.includes('سلام')||c.includes('سلم علي'))say('أهلاً بيك، نورتني يا صديقي.')
- else if(c.includes('كفاية')||c.includes('اسكت')){if('speechSynthesis'in window)speechSynthesis.cancel();status('جاهز');return}
- else say('سمعتك. الأمر ده لسه مش مضاف عندي، لكن أقدر أفتح التطبيقات وأبحث وأضبط تذكيرات.');
- status('جاهز');
+function say(text){$('#reply').textContent=text;if(window.SaleemAndroid){try{window.SaleemAndroid.speak(text);return}catch(e){}}}
+function openApp(name){if(window.SaleemAndroid){window.SaleemAndroid.openApp(name);return true}return false}
+function askAi(prompt){status('سليم بيفكر…');if(window.SaleemAndroid){window.SaleemAndroid.askAi(prompt)}else onAiReply('الذكاء الاصطناعي متاح داخل تطبيق أندرويد بعد إضافة مفتاح API.')}
+function handle(raw){
+ let c=(raw||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').trim();if(!c)return;
+ status('بنفذ الأمر…');
+ if(c.includes('افتح')&&c.includes('يوتيوب')){openApp('youtube');say('حاضر، بفتح يوتيوب.');status('جاهز')}
+ else if(c.includes('افتح')&&c.includes('واتساب')){openApp('whatsapp');say('حاضر، بفتح واتساب.');status('جاهز')}
+ else if(c.includes('افتح')&&(c.includes('جيميل')||c.includes('gmail'))){openApp('gmail');say('حاضر، بفتح جيميل.');status('جاهز')}
+ else if(c.includes('افتح')&&c.includes('خرائط')){openApp('maps');say('حاضر، بفتح الخرائط.');status('جاهز')}
+ else if(c.includes('افتح')&&c.includes('كروم')){openApp('chrome');say('حاضر، بفتح كروم.');status('جاهز')}
+ else if(c.includes('ابحث عن')){let q=c.split('ابحث عن').pop().trim();let url='https://www.google.com/search?q='+encodeURIComponent(q);if(window.SaleemAndroid)window.SaleemAndroid.openUrl(url);say('بدور لك على '+q);status('جاهز')}
+ else if(c.includes('فكرني')||c.includes('نبهني')||c.includes('منبه')){let m=c.match(/(\d+)\s*(ثانيه|ثواني|دقيقه|دقايق|دقائق|ساعه|ساعات)?/);if(m&&window.SaleemAndroid){let n=Number(m[1]),u=m[2]||'دقيقه',s=n*(u.startsWith('ث')?1:u.startsWith('ساع')?3600:60);window.SaleemAndroid.setReminder(s,'موعد التذكير');say('تمام، هفكرك بعد '+n+' '+u);status('جاهز')}else askAi(raw)}
+ else askAi(raw);
 }
 window.handle=handle;
-$('#send').onclick=()=>{let v=$('#input').value.trim();if(v){handle(v);$('#input').value=''}};
+window.handleVoiceCommand=(phrase)=>{$('#start').style.display='none';$('#input').value='';handle(phrase)};
+window.onAiReply=(text)=>{status('جاهز');say(text)};
+window.setAssistantStatus=(text)=>{status(text);$('#start').style.display='none';if(text.includes('سامعك'))$('#reply').textContent='أنا سامعك، اتكلم براحتك.'};
+window.showAssistantReady=()=>{$('#start').style.display='none';$('#reply').textContent='أنا معاك. قول عايز إيه.';status('اضغط زر السماعة أو الميكروفون')};
+$('#send').onclick=()=>{let v=$('#input').value.trim();if(v){$('#input').value='';handle(v)}};
 $('#input').addEventListener('keydown',e=>{if(e.key==='Enter')$('#send').click()});
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>handle(b.dataset.c));
-let rec=null;$('#mic').onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){say('التعرف الصوتي الفوري مش متاح هنا. استخدم نداء يا سليم بعد تفعيل الاستماع.');return}try{rec=new SR();rec.lang='ar-EG';rec.interimResults=false;rec.onstart=()=>status('سامعك…');rec.onresult=e=>handle(e.results[0][0].transcript);rec.onerror=()=>status('جاهز');rec.onend=()=>status('جاهز');rec.start()}catch(e){say('مش قادر أشغل الميكروفون دلوقتي.')}};
-$('#go').onclick=()=>{$('#start').style.display='none';if(window.SaleemAndroid){window.SaleemAndroid.startWake();status('سليم سامعك')}else say('أنا سليم، جاهز. اضغط على الميكروفون أو اكتب أمرك.')};
+$('#mic').onclick=()=>{if(window.SaleemAndroid)window.SaleemAndroid.startVoiceCapture();else status('الميكروفون متاح داخل التطبيق')};
+$('#assistantRole').onclick=()=>{if(window.SaleemAndroid)window.SaleemAndroid.requestAssistantRole()};
+$('#go').onclick=()=>{$('#start').style.display='none';if(window.SaleemAndroid){window.SaleemAndroid.startWake();status('سليم بيجهز الميكروفون')}else status('جاهز')};
+$('#saveKey').onclick=()=>{let key=$('#apiKey').value.trim();if(!key){$('#keyHint').textContent='الصق مفتاح OpenAI API أولاً.';return}if(window.SaleemAndroid){window.SaleemAndroid.saveApiKey(key);$('#apiKey').value='';$('#keyHint').textContent='تم إرسال المفتاح للحفظ المشفّر على الجهاز.';status('تم إعداد الذكاء الاصطناعي')}};
+$('#clearKey').onclick=()=>{if(window.SaleemAndroid){window.SaleemAndroid.clearApiKey();$('#keyHint').textContent='تم مسح المفتاح من هذا الجهاز.';status('تم مسح المفتاح')}};
+if(window.SaleemAndroid&&window.SaleemAndroid.hasApiKey())$('#keyHint').textContent='مفتاح OpenAI محفوظ بشكل مشفّر على هذا الجهاز.';
 </script>
 </body></html>
