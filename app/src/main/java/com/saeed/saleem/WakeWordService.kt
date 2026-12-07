@@ -369,10 +369,11 @@ class WakeWordService : Service(), RecognitionListener {
             }
             "avatar_action" -> {
                 val action = args.optString("action", "idle")
-                val state = if (action in listOf("walk", "dance")) action else "idle"
+                val state = if (action in listOf("walk", "run", "dance")) action else "idle"
                 setAvatarState(state)
                 when (state) {
                     "walk" -> "بدأت أمشي."
+                    "run" -> "بدأت أجري."
                     "dance" -> "بدأت أرقص."
                     else -> "وقفت الحركة."
                 }
