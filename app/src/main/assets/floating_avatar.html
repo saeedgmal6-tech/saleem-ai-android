@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+</style>
+</head>
+<body>
+<canvas id="avatar"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=> {
+ const canvas=document.getElementById('avatar');
+ let renderer,scene,camera,body,head,leftArm,rightArm,cloud,rain=[],mood='idle',clock;
+ const material=(color,roughness=.78)=>new THREE.MeshStandardMaterial({color,roughness});
+ const skin=material(0xb97858),skinLight=material(0xd39470),hair=material(0x211713),jacket=material(0x282431),shirt=material(0xf0e8df),pants=material(0x191823),shoe=material(0x09090d),white=material(0xfff8ef),iris=material(0x4a3024),tie=material(0x98633f);
+ const sphere=(parent,x,y,z,sx,sy,sz,mat)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),mat);o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o};
+ const box=(parent,x,y,z,sx,sy,sz,mat)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);o.position.set(x,y,z);parent.add(o);return o};
+ const cylinder=(parent,x,y,z,rt,rb,h,mat)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,20),mat);o.position.set(x,y,z);parent.add(o);return o};
+ try{
+  renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setClearColor(0x000000,0);
+  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(32,1,.1,100);camera.position.set(0,1.65,8.7);camera.lookAt(0,1.2,0);
+  scene.add(new THREE.HemisphereLight(0xffeadb,0x26172e,1.55));
+  const key=new THREE.DirectionalLight(0xffd4ad,2);key.position.set(-3,5,5);scene.add(key);
+  const rim=new THREE.DirectionalLight(0x9c7bc0,1.1);rim.position.set(3,3,-4);scene.add(rim);
+  body=new THREE.Group();scene.add(body);
+  box(body,0,1.05,0,.78,.92,.38,jacket);box(body,0,1.07,.205,.34,.76,.045,shirt);
+  cylinder(body,0,1.55,0,.13,.13,.22,skin);
+  const lapelL=box(body,-.17,1.28,.235,.18,.47,.035,jacket);lapelL.rotation.z=-.28;
+  const lapelR=box(body,.17,1.28,.235,.18,.47,.035,jacket);lapelR.rotation.z=.28;
+  cylinder(body,0,1.37,.25,.045,.06,.1,tie);box(body,0,1.16,.25,.065,.29,.025,tie);
+  head=new THREE.Group();head.position.set(0,1.9,.02);body.add(head);
+  sphere(head,0,0,0,.36,.45,.31,skin);sphere(head,0,-.18,.025,.28,.2,.27,skinLight);
+  sphere(head,-.36,-.02,0,.07,.11,.07,skin);sphere(head,.36,-.02,0,.07,.11,.07,skin);
+  sphere(head,0,.27,-.02,.38,.21,.32,hair);sphere(head,-.28,.12,.06,.1,.22,.22,hair);sphere(head,.28,.12,.06,.1,.22,.22,hair);
+  for(let i=0;i<7;i++)sphere(head,-.27+i*.09,.37+Math.sin(i*.8)*.03,.08,.075,.1,.12,hair);
+  for(const x of [-.13,.13]){sphere(head,x,.025,.275,.07,.045,.025,white);sphere(head,x,.025,.3,.027,.032,.012,iris);sphere(head,x,.025,.313,.012,.018,.008,hair);const brow=box(head,x,.11,.28,.12,.023,.03,hair);brow.rotation.z=x<0?-.08:.08}
+  sphere(head,0,-.055,.3,.04,.07,.06,skinLight);sphere(head,0,-.2,.28,.09,.02,.015,material(0x78413b));
+  leftArm=new THREE.Group();leftArm.position.set(-.43,1.35,0);body.add(leftArm);
+  cylinder(leftArm,0,-.25,0,.1,.13,.52,jacket);cylinder(leftArm,0,-.53,.005,.1,.1,.12,shirt);sphere(leftArm,0,-.66,.02,.1,.13,.1,skin);
+  rightArm=new THREE.Group();rightArm.position.set(.43,1.35,0);body.add(rightArm);
+  cylinder(rightArm,0,-.25,0,.1,.13,.52,jacket);cylinder(rightArm,0,-.53,.005,.1,.1,.12,shirt);sphere(rightArm,0,-.66,.02,.1,.13,.1,skin);
+  for(const x of [-.2,.2]){cylinder(body,x,.3,0,.13,.15,.7,pants);sphere(body,x,-.1,.1,.14,.09,.24,shoe)}
+  cloud=new THREE.Group();scene.add(cloud);const cloudMat=material(0x85899c);
+  sphere(cloud,-.22,2.8,0,.28,.18,.2,cloudMat);sphere(cloud,0,2.88,0,.34,.22,.22,cloudMat);sphere(cloud,.24,2.8,0,.25,.17,.2,cloudMat);cloud.visible=false;
+  const dropMat=new THREE.MeshBasicMaterial({color:0x77bce8});
+  for(let i=0;i<8;i++){const d=new THREE.Mesh(new THREE.ConeGeometry(.025,.13,8),dropMat);d.position.set(-.27+(i%4)*.18,2.55-Math.floor(i/4)*.22,0);cloud.add(d);rain.push(d)}
+  const resize=()=>{const w=canvas.clientWidth||130,h=canvas.clientHeight||180;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};new ResizeObserver(resize).observe(document.body);resize();
+  clock=new THREE.Clock();
+  const animate=()=>{requestAnimationFrame(animate);const t=clock.getElapsedTime();body.position.y=.02+Math.sin(t*1.8)*(mood==='dance'?.12:.025);head.rotation.y=Math.sin(t*.6)*.08;leftArm.rotation.z=mood==='dance'?Math.sin(t*5)*.65:Math.sin(t*1.7)*.025;rightArm.rotation.z=mood==='dance'?-Math.sin(t*5)*.65:-Math.sin(t*1.7)*.025;body.rotation.z=mood==='dance'?Math.sin(t*2.5)*.12:0;cloud.visible=mood==='sad';rain.forEach((d,i)=>{d.position.y=2.55-Math.floor(i/4)*.22-((t*.65+i*.13)%0.45)});renderer.render(scene,camera)};animate();
+ }catch(e){document.body.style.background='rgba(28,18,40,.35)'}
+ window.setMood=(value)=>{mood=value||'idle'};
+ window.SaleemOverlay={tap:()=>{try{if(window.AndroidOverlay)window.AndroidOverlay.open()}catch(e){}}};
+})();
+</script>
+</body></html>
