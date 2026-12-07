@@ -10,6 +10,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.media.MediaPlayer
+import android.speech.tts.TextToSpeech
+import java.io.File
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -26,6 +29,8 @@ class WakeWordService : Service(), RecognitionListener {
         const val ACTION_STOP = "com.saeed.saleem.STOP_WAKE"
         const val ACTION_WAKE = "com.saeed.saleem.WAKE_PHRASE"
         const val EXTRA_COMMAND = "command"
+        const val ACTION_AVATAR_STATE = "com.saeed.saleem.AVATAR_STATE"
+        const val EXTRA_STATE = "state"
         private const val CHANNEL = "saleem_listener"
         private const val NOTIFICATION_ID = 701
         @Volatile var isRunning: Boolean = false
@@ -39,12 +44,25 @@ class WakeWordService : Service(), RecognitionListener {
     private var retryDelay = 1500L
     private lateinit var audioManager: AudioManager
     private var previousAudioMode = AudioManager.MODE_NORMAL
+    private var speaking = false
+    private var mediaPlayer: MediaPlayer? = null
+    private var speech: TextToSpeech? = null
+    private var speechReady = false
 
     override fun onCreate() {
         super.onCreate()
         isRunning = true
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         createChannel()
+        speech = TextToSpeech(this) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                speech?.let { engine ->
+                    engine.setLanguage(Locale("ar", "EG"))
+                    engine.voices?.firstOrNull { it.locale.language == "ar" && it.locale.country.equals("EG", true) }?.let { engine.voice = it }
+                    speechReady = true
+                }
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -134,7 +152,7 @@ class WakeWordService : Service(), RecognitionListener {
     }
 
     private fun startListening() {
-        if (stopping || active) return
+        if (stopping || active || speaking) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             notifyStatus("إذن الميكروفون غير ممنوح. افتح سليم واسمح به.")
             return
@@ -170,6 +188,10 @@ class WakeWordService : Service(), RecognitionListener {
     private fun stopListening() {
         stopping = true
         handler.removeCallbacksAndMessages(null)
+        speaking = false
+        try { mediaPlayer?.stop(); mediaPlayer?.release() } catch (_: Exception) {}
+        mediaPlayer = null
+        try { speech?.stop() } catch (_: Exception) {}
         try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
         recognizer = null
         active = false
@@ -177,7 +199,7 @@ class WakeWordService : Service(), RecognitionListener {
     }
 
     private fun scheduleRestart() {
-        if (stopping) return
+        if (stopping || speaking) return
         active = false
         handler.removeCallbacks(restartRunnable)
         handler.postDelayed(restartRunnable, retryDelay)
@@ -204,9 +226,9 @@ class WakeWordService : Service(), RecognitionListener {
     override fun onResults(results: android.os.Bundle?) {
         active = false
         restoreAudioRoute()
-        val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-        matches.firstOrNull()?.let { phrase -> processPhrase(phrase) }
-        scheduleRestart()
+        val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+        val handled = phrase?.let { processPhrase(it) } ?: false
+        if (!handled) scheduleRestart()
     }
 
     override fun onPartialResults(partialResults: android.os.Bundle?) {}
@@ -217,13 +239,13 @@ class WakeWordService : Service(), RecognitionListener {
         .replace(Regex("[ًٌٍَُِّْـ]"), "").replace(Regex("[^\\p{L}\\p{N} ]"), " ")
         .replace(Regex("\\s+"), " ").trim()
 
-    private fun processPhrase(raw: String) {
+    private fun processPhrase(raw: String): Boolean {
         val text = normalize(raw)
         val aliases = listOf("يا سليم", "سليم", "يا سلييم")
-        val alias = aliases.firstOrNull { text.contains(it) } ?: return
+        val alias = aliases.firstOrNull { text.contains(it) } ?: return false
         val command = text.substringAfter(alias).trim()
         if (command.isBlank()) {
-            notifyStatus("أنا سامعك. اتكلم دلوقتي")
+            notifyStatus("أنا معاك. اتكلم دلوقتي")
             if (MainActivity.isActive) {
                 sendBroadcast(Intent(ACTION_WAKE).setPackage(packageName).putExtra(EXTRA_COMMAND, ""))
             } else {
@@ -232,19 +254,90 @@ class WakeWordService : Service(), RecognitionListener {
                     .putExtra(MainActivity.EXTRA_LISTEN_NOW, true)
                 try { startActivity(open) } catch (_: Exception) {}
             }
-            return
+            return false
         }
         if (MainActivity.isActive) {
             sendBroadcast(Intent(ACTION_WAKE).setPackage(packageName).putExtra(EXTRA_COMMAND, command))
-        } else {
-            val handled = runNativeShortcut(command)
-            if (!handled) {
-                val open = Intent(this, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    .putExtra(EXTRA_COMMAND, command)
-                try { startActivity(open) } catch (_: Exception) {}
+            return false
+        }
+        if (runNativeShortcut(command)) {
+            setAvatarState("happy")
+            return false
+        }
+        answerInBackground(command)
+        return true
+    }
+
+    private fun setAvatarState(state: String) {
+        sendBroadcast(Intent(ACTION_AVATAR_STATE).setPackage(packageName).putExtra(EXTRA_STATE, state))
+    }
+
+    private fun answerInBackground(command: String) {
+        speaking = true
+        active = false
+        setAvatarState("thinking")
+        notifyStatus("سليم بيفكر في طلبك…")
+        if (!ApiKeyVault.hasKey(this)) {
+            speakFallback("محتاج تضيف مفتاح Gemini API من إعدادات سليم الأول.")
+            return
+        }
+        GeminiClient.ask(this, command) { answer ->
+            handler.post {
+                if (stopping) return@post
+                val normalized = normalize(answer)
+                val sad = listOf("حزين", "زعلان", "آسف", "صعب", "فقد", "وحيد", "مؤلم").any { normalized.contains(it) }
+                setAvatarState(if (sad) "sad" else "speaking")
+                notifyStatus("سليم بيرد عليك…")
+                GeminiClient.speak(this, answer) { audio ->
+                    handler.post {
+                        if (stopping) return@post
+                        if (audio != null) playBackgroundAudio(audio, answer) else speakFallback(answer)
+                    }
+                }
             }
         }
+    }
+
+    private fun playBackgroundAudio(audio: ByteArray, fallbackText: String) {
+        try {
+            val file = File(cacheDir, "saleem_background_reply.wav")
+            file.writeBytes(audio)
+            mediaPlayer?.release()
+            mediaPlayer = MediaPlayer().apply {
+                setDataSource(file.absolutePath)
+                setOnPreparedListener { it.start(); setAvatarState("speaking") }
+                setOnCompletionListener { player ->
+                    player.release()
+                    if (mediaPlayer === player) mediaPlayer = null
+                    finishBackgroundReply()
+                }
+                setOnErrorListener { player, _, _ ->
+                    player.release()
+                    if (mediaPlayer === player) mediaPlayer = null
+                    speakFallback(fallbackText)
+                    true
+                }
+                prepareAsync()
+            }
+        } catch (_: Exception) { speakFallback(fallbackText) }
+    }
+
+    private fun speakFallback(text: String) {
+        if (speechReady && speech != null) {
+            speaking = true
+            setAvatarState("speaking")
+            speech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "saleem-bg")
+            handler.postDelayed({ finishBackgroundReply() }, (text.length * 95L).coerceIn(1800L, 14000L))
+        } else finishBackgroundReply()
+    }
+
+    private fun finishBackgroundReply() {
+        if (stopping) return
+        speaking = false
+        setAvatarState("idle")
+        notifyStatus("سليم جاهز — قل يا سليم")
+        retryDelay = 1500L
+        scheduleRestart()
     }
 
     private fun runNativeShortcut(command: String): Boolean {
@@ -285,6 +378,7 @@ class WakeWordService : Service(), RecognitionListener {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onDestroy() {
         stopListening()
+        try { speech?.shutdown() } catch (_: Exception) {}
         isRunning = false
         super.onDestroy()
     }
