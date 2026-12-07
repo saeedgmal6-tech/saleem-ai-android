@@ -32,7 +32,7 @@ button{font:inherit;cursor:pointer}#shortcuts button{white-space:nowrap;backgrou
 <div id="reply">أهلاً! أنا سليم. اضغط زر السماعة أو ناديني: «يا سليم».</div>
 <div id="dock">
  <div id="shortcuts">
-  <button data-c="افتح يوتيوب">▶ يوتيوب</button><button data-c="افتح واتساب">واتساب</button><button data-c="افتح جيميل">جيميل</button><button data-c="افتح الخرائط">الخرائط</button><button data-c="ابحث عن أخبار اليوم">بحث</button><button data-c="فكرني بعد 5 دقائق">تذكير 5 د</button>
+  <button data-c="افتح يوتيوب">▶ يوتيوب</button><button data-c="افتح واتساب">واتساب</button><button data-c="افتح جيميل">جيميل</button><button data-c="افتح الخرائط">الخرائط</button><button data-c="ابحث عن أخبار اليوم">بحث</button><button id="contacts">اتصل بجهة اتصال</button><button data-c="فكرني بعد 5 دقائق">تذكير 5 د</button>
   <button id="assistantRole">ربط زر السماعة</button>
  </div>
  <div id="entry"><button id="mic" aria-label="تحدث">🎙</button><input id="input" placeholder="اكتب أمرك لسليم…"><button id="send">إرسال</button></div>
@@ -53,7 +53,7 @@ const $=s=>document.querySelector(s),status=s=>$('#status').textContent=s;
 const canvas=$('#scene');let renderer,scene,camera,avatar,head,armL,armR,clock;
 try{
  renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));
- scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(34,innerWidth/innerHeight,.1,100);camera.position.set(0,1.65,8.6);camera.lookAt(0,1.35,0);
+ scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(34,innerWidth/innerHeight,.1,100);camera.position.set(0,1.75,10.8);camera.lookAt(0,1.45,0);
  scene.add(new THREE.HemisphereLight(0xffe8d8,0x24152e,1.5));
  let keyLight=new THREE.DirectionalLight(0xffd2a0,2.1);keyLight.position.set(-3,5,5);scene.add(keyLight);
  let rim=new THREE.DirectionalLight(0x8d6ca8,1.1);rim.position.set(3,3,-4);scene.add(rim);
@@ -105,7 +105,7 @@ try{
   box(avatar,x,.2,.28,.2,.07,.04,mat(0x2a272d,.45));
  }
  let floor=new THREE.Mesh(new THREE.CircleGeometry(1.0,48),new THREE.MeshBasicMaterial({color:0x090613,transparent:true,opacity:.42}));floor.rotation.x=-Math.PI/2;floor.position.y=.025;scene.add(floor);
- function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.position.z=innerWidth<600?8.6:7.2;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+ function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.position.z=innerWidth<600?10.8:9.2;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();
  clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let t=clock.getElapsedTime();avatar.position.y=.035+Math.sin(t*1.7)*.025;head.rotation.y=Math.sin(t*.55)*.09;armL.rotation.z=Math.sin(t*1.7)*.025;armR.rotation.z=-Math.sin(t*1.7)*.025;renderer.render(scene,camera)}animate();
 }catch(e){status('وضع عرض مبسط')}
 function say(text){$('#reply').textContent=text;if(window.SaleemAndroid){try{window.SaleemAndroid.speak(text);return}catch(e){}}}
@@ -132,6 +132,7 @@ $('#send').onclick=()=>{let v=$('#input').value.trim();if(v){$('#input').value='
 $('#input').addEventListener('keydown',e=>{if(e.key==='Enter')$('#send').click()});
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>handle(b.dataset.c));
 $('#mic').onclick=()=>{if(window.SaleemAndroid)window.SaleemAndroid.startVoiceCapture();else status('الميكروفون متاح داخل التطبيق')};
+$('#contacts').onclick=()=>{if(window.SaleemAndroid)window.SaleemAndroid.callContact();else status('الاتصال متاح داخل التطبيق')};
 $('#assistantRole').onclick=()=>{if(window.SaleemAndroid)window.SaleemAndroid.requestAssistantRole()};
 $('#go').onclick=()=>{$('#start').style.display='none';if(window.SaleemAndroid){window.SaleemAndroid.startWake();status('سليم بيجهز الميكروفون')}else status('جاهز')};
 $('#saveKey').onclick=()=>{let key=$('#apiKey').value.trim();if(!key){$('#keyHint').textContent='الصق مفتاح Gemini API أولاً.';return}if(window.SaleemAndroid){$('#saveKey').disabled=true;$('#keyHint').textContent='جاري اختبار المفتاح مع خوادم Google…';status('جاري التحقق');window.SaleemAndroid.saveApiKey(key)}};
