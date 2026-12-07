@@ -1,11 +1,15 @@
 package com.saeed.saleem
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -29,19 +33,34 @@ class WakeWordService : Service(), RecognitionListener {
     private val handler = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private var active = false
-    private var restarting = false
+    private var stopping = false
+    private var retryDelay = 1500L
+    private lateinit var audioManager: AudioManager
+    private var previousAudioMode = AudioManager.MODE_NORMAL
 
     override fun onCreate() {
         super.onCreate()
+        audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         createChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> { stopListening(); stopService(Intent(this, FloatingBubbleService::class.java)); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return START_NOT_STICKY }
+            ACTION_STOP -> {
+                stopListening()
+                stopService(Intent(this, FloatingBubbleService::class.java))
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                return START_NOT_STICKY
+            }
             else -> {
-                startForeground(NOTIFICATION_ID, buildNotification("سليم جاهز لسماع: يا سليم"))
-                startListening()
+                stopping = false
+                try {
+                    startForeground(NOTIFICATION_ID, buildNotification("جاري تجهيز الميكروفون…"))
+                    startListening()
+                } catch (_: Exception) {
+                    stopSelf()
+                }
             }
         }
         return START_STICKY
@@ -69,54 +88,119 @@ class WakeWordService : Service(), RecognitionListener {
             .build()
     }
 
-    private fun startListening() {
-        if (active || !SpeechRecognizer.isRecognitionAvailable(this)) return
+    private fun notifyStatus(message: String) {
+        try { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(message)) } catch (_: Exception) {}
+    }
+
+    private fun routeBluetoothInput(): String {
+        previousAudioMode = audioManager.mode
+        if (Build.VERSION.SDK_INT >= 31) {
+            val granted = checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                val device = audioManager.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLE_HEADSET }
+                    ?: audioManager.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
+                if (device != null) {
+                    audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+                    if (audioManager.setCommunicationDevice(device)) return "سماعة البلوتوث"
+                }
+            }
+        } else {
+            try {
+                @Suppress("DEPRECATION")
+                audioManager.startBluetoothSco()
+                @Suppress("DEPRECATION")
+                audioManager.isBluetoothScoOn = true
+                audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+                return "سماعة البلوتوث إن كانت متاحة"
+            } catch (_: Exception) {}
+        }
+        return "ميكروفون الهاتف"
+    }
+
+    private fun restoreAudioRoute() {
         try {
+            if (Build.VERSION.SDK_INT >= 31) audioManager.clearCommunicationDevice()
+            else {
+                @Suppress("DEPRECATION")
+                audioManager.stopBluetoothSco()
+                @Suppress("DEPRECATION")
+                audioManager.isBluetoothScoOn = false
+            }
+            audioManager.mode = previousAudioMode
+        } catch (_: Exception) {}
+    }
+
+    private fun startListening() {
+        if (stopping || active) return
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            notifyStatus("إذن الميكروفون غير ممنوح. افتح سليم واسمح به.")
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            notifyStatus("خدمة التعرف على الكلام غير متاحة على الهاتف.")
+            scheduleRestart()
+            return
+        }
+        try {
+            val route = routeBluetoothInput()
+            recognizer?.destroy()
             recognizer = SpeechRecognizer.createSpeechRecognizer(this).also { it.setRecognitionListener(this) }
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-EG")
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-EG")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
                 putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
             }
             active = true
-            recognizer?.startListening(intent)
-        } catch (_: Exception) {
+            notifyStatus("سليم جاهز — الميكروفون: $route — قل يا سليم")
+            recognizer?.startListening(request)
+        } catch (e: Exception) {
             active = false
+            restoreAudioRoute()
+            notifyStatus("تعذر تشغيل الميكروفون. هحاول تاني.")
             scheduleRestart()
         }
     }
 
     private fun stopListening() {
-        restarting = true
+        stopping = true
         handler.removeCallbacksAndMessages(null)
         try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
         recognizer = null
         active = false
+        restoreAudioRoute()
     }
 
     private fun scheduleRestart() {
-        if (restarting) return
+        if (stopping) return
         active = false
         handler.removeCallbacks(restartRunnable)
-        handler.postDelayed(restartRunnable, 1200)
+        handler.postDelayed(restartRunnable, retryDelay)
+        retryDelay = (retryDelay + 1000L).coerceAtMost(6000L)
     }
 
     private val restartRunnable = Runnable { startListening() }
 
     override fun onReadyForSpeech(params: android.os.Bundle?) {
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification("سليم سامعك — نادِ: يا سليم"))
+        retryDelay = 1500L
+        notifyStatus("سليم سامعك — نادِ: يا سليم")
     }
-    override fun onBeginningOfSpeech() {}
+    override fun onBeginningOfSpeech() { notifyStatus("سمعت صوتك…") }
     override fun onRmsChanged(rmsdB: Float) {}
     override fun onBufferReceived(buffer: ByteArray?) {}
-    override fun onEndOfSpeech() { active = false; scheduleRestart() }
-    override fun onError(error: Int) { active = false; scheduleRestart() }
+    override fun onEndOfSpeech() { active = false }
+    override fun onError(error: Int) {
+        active = false
+        restoreAudioRoute()
+        notifyStatus("حصل توقف في الاستماع (رمز $error)، جاري إعادة المحاولة")
+        scheduleRestart()
+    }
 
     override fun onResults(results: android.os.Bundle?) {
         active = false
+        restoreAudioRoute()
         val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
         matches.firstOrNull()?.let { phrase -> processPhrase(phrase) }
         scheduleRestart()
@@ -136,9 +220,9 @@ class WakeWordService : Service(), RecognitionListener {
         val alias = aliases.firstOrNull { text.contains(it) } ?: return
         val command = text.substringAfter(alias).trim()
         if (command.isBlank()) {
-            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification("أنا سامعك. قول الأمر بعد يا سليم"))
+            notifyStatus("أنا سامعك. قول الأمر بعد يا سليم")
             val open = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            startActivity(open)
+            try { startActivity(open) } catch (_: Exception) {}
             return
         }
         if (MainActivity.isActive) {
@@ -190,5 +274,8 @@ class WakeWordService : Service(), RecognitionListener {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
-    override fun onDestroy() { stopListening(); super.onDestroy() }
+    override fun onDestroy() {
+        stopListening()
+        super.onDestroy()
+    }
 }
