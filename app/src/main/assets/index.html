@@ -5,17 +5,17 @@
 <meta name="theme-color" content="#17101f"><title>سليم | SALEEM AI</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#3a2845 0%,#17101f 64%);color:#fff4e7;font-family:system-ui,'Noto Sans Arabic',sans-serif}
-#scene{position:fixed;inset:0;width:100%;height:100%}
-header{position:fixed;top:env(safe-area-inset-top,8px);left:0;right:0;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;font-weight:800;z-index:2}
+#scene{position:fixed;top:62px;left:0;right:0;bottom:42dvh;width:100%;height:auto;max-height:calc(100dvh - 62px - 42dvh)}
+header{position:fixed;top:env(safe-area-inset-top,8px);left:0;right:0;padding:10px 18px;display:flex;justify-content:space-between;align-items:center;font-weight:800;z-index:2;min-height:52px}
 #status{font-size:11px;border:1px solid #ffffff35;border-radius:20px;padding:6px 12px;background:#211632}
-#reply{position:fixed;top:78px;left:5%;right:5%;padding:12px 16px;border-radius:18px;background:#180f2dcc;border:1px solid #ffffff30;line-height:1.7;min-height:52px;backdrop-filter:blur(10px);z-index:2}
-#dock{position:fixed;bottom:0;left:0;right:0;padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px));background:#170f25ed;border-top:1px solid #ffffff25;z-index:3}
-#shortcuts{display:flex;gap:7px;overflow:auto;padding:3px 0 9px}
+#reply{position:fixed;top:64px;left:5%;right:5%;padding:8px 13px;border-radius:16px;background:#180f2dcc;border:1px solid #ffffff30;line-height:1.5;min-height:42px;max-height:76px;overflow:auto;font-size:14px;backdrop-filter:blur(10px);z-index:2}
+#dock{position:fixed;bottom:0;left:0;right:0;max-height:43dvh;overflow-y:auto;overscroll-behavior:contain;padding:7px 12px calc(8px + env(safe-area-inset-bottom,0px));background:#170f25f5;border-top:1px solid #ffffff25;z-index:3;scrollbar-width:thin}
+#shortcuts{display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;padding:3px 0 8px;scrollbar-width:none;white-space:nowrap;direction:rtl}#shortcuts::-webkit-scrollbar{display:none}#shortcuts button{flex:0 0 auto}
 button{font:inherit;cursor:pointer}#shortcuts button{white-space:nowrap;background:#ffffff12;border:1px solid #ffffff30;color:#fff;border-radius:20px;padding:7px 12px;font-size:12px}
-#entry{display:flex;gap:8px}input{flex:1;min-width:0;background:#ffffff12;border:1px solid #ffffff35;border-radius:13px;padding:12px;color:white;font:inherit;font-size:16px}
+#entry{display:flex;gap:7px;align-items:stretch}#entry input{height:48px}#entry button{min-height:48px}input{flex:1;min-width:0;background:#ffffff12;border:1px solid #ffffff35;border-radius:13px;padding:12px;color:white;font:inherit;font-size:16px}
 #entry button{border:0;border-radius:13px;padding:0 16px;background:#ffb454;color:#24142f;font-weight:800}
 #mic{width:48px;background:#6c4389!important;color:white!important;font-size:19px}
-#settings{margin-top:7px;border-top:1px solid #ffffff1c;padding-top:6px;font-size:12px}
+#settings{margin-top:6px;border-top:1px solid #ffffff1c;padding-top:5px;font-size:12px}#settingsPanel{max-height:25dvh;overflow:auto}
 #settings summary{cursor:pointer;color:#e6c9a8;padding:5px}
 #settingsPanel{display:grid;grid-template-columns:1fr auto;gap:7px;padding:7px 0}
 #apiKey{direction:ltr;text-align:left;font-size:13px}
@@ -52,8 +52,8 @@ button{font:inherit;cursor:pointer}#shortcuts button{white-space:nowrap;backgrou
 const $=s=>document.querySelector(s),status=s=>$('#status').textContent=s;
 const canvas=$('#scene');let renderer,scene,camera,avatar,head,armL,armR,clock;
 try{
- renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));
- scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(34,innerWidth/innerHeight,.1,100);camera.position.set(0,1.75,10.8);camera.lookAt(0,1.45,0);
+ renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+ scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(34,innerWidth/innerHeight,.1,100);camera.position.set(0,1.78,12.2);camera.lookAt(0,1.55,0);
  scene.add(new THREE.HemisphereLight(0xffe8d8,0x24152e,1.5));
  let keyLight=new THREE.DirectionalLight(0xffd2a0,2.1);keyLight.position.set(-3,5,5);scene.add(keyLight);
  let rim=new THREE.DirectionalLight(0x8d6ca8,1.1);rim.position.set(3,3,-4);scene.add(rim);
@@ -105,8 +105,8 @@ try{
   box(avatar,x,.2,.28,.2,.07,.04,mat(0x2a272d,.45));
  }
  let floor=new THREE.Mesh(new THREE.CircleGeometry(1.0,48),new THREE.MeshBasicMaterial({color:0x090613,transparent:true,opacity:.42}));floor.rotation.x=-Math.PI/2;floor.position.y=.025;scene.add(floor);
- function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.position.z=innerWidth<600?10.8:9.2;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();
- clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let t=clock.getElapsedTime();avatar.position.y=.035+Math.sin(t*1.7)*.025;head.rotation.y=Math.sin(t*.55)*.09;armL.rotation.z=Math.sin(t*1.7)*.025;armR.rotation.z=-Math.sin(t*1.7)*.025;renderer.render(scene,camera)}animate();
+ function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.position.z=innerWidth<600?12.2:10.8;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+ clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let t=clock.getElapsedTime();avatar.scale.setScalar(.82);avatar.position.y=.035+Math.sin(t*1.7)*.025;head.rotation.y=Math.sin(t*.55)*.09;armL.rotation.z=Math.sin(t*1.7)*.025;armR.rotation.z=-Math.sin(t*1.7)*.025;renderer.render(scene,camera)}animate();
 }catch(e){status('وضع عرض مبسط')}
 function say(text){$('#reply').textContent=text;if(window.SaleemAndroid){try{window.SaleemAndroid.speak(text);return}catch(e){}}}
 function openApp(name){if(window.SaleemAndroid){window.SaleemAndroid.openApp(name);return true}return false}
