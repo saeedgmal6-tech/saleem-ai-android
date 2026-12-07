@@ -1,6 +1,12 @@
 package com.saeed.saleem
 
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
@@ -20,10 +26,37 @@ import kotlin.math.min
 class FloatingBubbleService : Service() {
     private var windowManager: WindowManager? = null
     private var avatarView: MiniAvatarView? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var mood = "idle"
+    private lateinit var audioManager: AudioManager
+    private val stateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != WakeWordService.ACTION_AVATAR_STATE) return
+            mood = intent.getStringExtra(WakeWordService.EXTRA_STATE) ?: "idle"
+            avatarView?.invalidate()
+        }
+    }
+    private val musicCheck = object : Runnable {
+        override fun run() {
+            if (mood == "idle" && audioManager.isMusicActive) {
+                mood = "dance"
+                avatarView?.invalidate()
+            } else if (mood == "dance" && !audioManager.isMusicActive) {
+                mood = "idle"
+                avatarView?.invalidate()
+            }
+            handler.postDelayed(this, 900)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
+        audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        val filter = IntentFilter(WakeWordService.ACTION_AVATAR_STATE)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(stateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else { @Suppress("DEPRECATION") registerReceiver(stateReceiver, filter) }
+        handler.post(musicCheck)
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val view = MiniAvatarView()
         val overlayType = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
@@ -108,7 +141,22 @@ class FloatingBubbleService : Service() {
             val scale = min(sx, sy)
             canvas.save()
             canvas.scale(scale, scale)
-            val bob = kotlin.math.sin(phase.toDouble()).toFloat() * 1.2f
+            val dancing = mood == "dance"
+            val bob = kotlin.math.sin(phase.toDouble()).toFloat() * if (dancing) 5.5f else 1.2f
+            // Rain cloud appears when Saleem is in a sad state.
+            if (mood == "sad") {
+                fill(Color.rgb(116, 119, 137))
+                canvas.drawCircle(35f, 12f, 10f, paint)
+                canvas.drawCircle(47f, 9f, 12f, paint)
+                canvas.drawCircle(59f, 13f, 9f, paint)
+                round(canvas, 27f, 12f, 67f, 23f, 7f, Color.rgb(116, 119, 137))
+                fill(Color.rgb(125, 184, 226))
+                for (var i = 0; i < 4; i++) {
+                    val x = 32f + i * 10f
+                    val y = 27f + ((phase * 5f + i * 6f) % 15f)
+                    canvas.drawOval(x, y, x + 2.5f, y + 6f, paint)
+                }
+            }
             // Soft shadow
             fill(Color.argb(80, 0, 0, 0))
             canvas.drawOval(20f, 139f, 93f, 151f, paint)
@@ -121,8 +169,14 @@ class FloatingBubbleService : Service() {
             round(canvas, 31f, 62f+bob, 81f, 111f+bob, 13f, jacket)
             round(canvas, 48f, 64f+bob, 64f, 105f+bob, 4f, shirt)
             // Arms
+            canvas.save()
+            if (dancing) { canvas.rotate(kotlin.math.sin(phase.toDouble() * 2.0).toFloat() * 24f, 29f, 69f+bob) }
             round(canvas, 23f, 68f+bob, 34f, 105f+bob, 6f, jacket)
+            canvas.restore()
+            canvas.save()
+            if (dancing) { canvas.rotate(-kotlin.math.sin(phase.toDouble() * 2.0).toFloat() * 24f, 83f, 69f+bob) }
             round(canvas, 78f, 68f+bob, 89f, 105f+bob, 6f, jacket)
+            canvas.restore()
             oval(canvas, 28f, 108f+bob, 6f, 8f, skin)
             oval(canvas, 84f, 108f+bob, 6f, 8f, skin)
             // Tie
@@ -153,16 +207,17 @@ class FloatingBubbleService : Service() {
             round(canvas, 42f, 27f+bob, 52f, 29f+bob, 1.5f, hair)
             round(canvas, 62f, 27f+bob, 72f, 29f+bob, 1.5f, hair)
             oval(canvas, 56f, 38f+bob, 2.2f, 4f, Color.rgb(210, 150, 117))
-            fill(Color.rgb(112, 56, 50))
+            fill(if (mood == "sad") Color.rgb(112, 56, 50) else Color.rgb(112, 56, 50))
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 1.5f
-            canvas.drawArc(RectF(50f, 42f+bob, 62f, 49f+bob), 10f, 160f, false, paint)
+            if (mood == "sad") canvas.drawArc(RectF(50f, 47f+bob, 62f, 54f+bob), 190f, 160f, false, paint)
+            else canvas.drawArc(RectF(50f, 42f+bob, 62f, 49f+bob), 10f, 160f, false, paint)
             paint.style = Paint.Style.FILL
             // Label
             fill(Color.argb(220, 30, 19, 42))
             canvas.drawRoundRect(RectF(24f, 143f, 88f, 154f), 6f, 6f, paint)
             fill(accent); paint.textSize = 9f; paint.textAlign = Paint.Align.CENTER; paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
-            canvas.drawText("سليم", 56f, 152f, paint)
+            canvas.drawText(if (mood == "thinking") "بيفكر" else if (mood == "speaking") "بيتكلم" else if (mood == "dance") "بيرقص" else if (mood == "sad") "زعلان" else "سليم", 56f, 152f, paint)
             canvas.restore()
             phase += .08f
             postInvalidateDelayed(55)
@@ -170,6 +225,8 @@ class FloatingBubbleService : Service() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        try { unregisterReceiver(stateReceiver) } catch (_: Exception) {}
         try { avatarView?.let { windowManager?.removeView(it) } } catch (_: Exception) {}
         avatarView = null
         super.onDestroy()
