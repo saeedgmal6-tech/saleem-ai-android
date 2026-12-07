@@ -1,4 +1,5 @@
 name: Build SALEEM AI APK
+# Final APK validation for the current Gemini implementation.
 on:
   workflow_dispatch:
   push:
