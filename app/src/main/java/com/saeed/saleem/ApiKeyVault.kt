@@ -12,9 +12,9 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 object ApiKeyVault {
-    private const val ALIAS = "saleem_openai_key_v1"
+    private const val ALIAS = "saleem_gemini_key_v1"
     private const val PREFS = "saleem_secure_store"
-    private const val VALUE = "openai_key"
+    private const val VALUE = "gemini_key"
 
     private fun secretKey(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -35,7 +35,7 @@ object ApiKeyVault {
 
     fun save(context: Context, apiKey: String) {
         val clean = apiKey.trim()
-        require(clean.startsWith("sk-") && clean.length > 20) { "مفتاح OpenAI غير صحيح." }
+        require(clean.startsWith("AIza") && clean.length > 20) { "مفتاح Gemini غير صحيح." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
         val encrypted = cipher.doFinal(clean.toByteArray(StandardCharsets.UTF_8))
