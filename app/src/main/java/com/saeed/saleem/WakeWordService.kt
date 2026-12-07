@@ -274,7 +274,8 @@ class WakeWordService : Service(), RecognitionListener {
             setAvatarState("happy")
             return false
         }
-        startLiveConversation(command.ifBlank { null })
+        val livePrompt = command.ifBlank { "المستخدم ناداك للتو بقول يا سليم. رد عليه بجملة مصرية قصيرة تؤكد إنك معاه، وبعدها استمع له." }
+        startLiveConversation(livePrompt)
         return true
     }
 
