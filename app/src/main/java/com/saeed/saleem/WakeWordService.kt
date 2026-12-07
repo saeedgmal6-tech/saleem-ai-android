@@ -27,6 +27,11 @@ class WakeWordService : Service(), RecognitionListener {
     companion object {
         const val ACTION_START = "com.saeed.saleem.START_WAKE"
         const val ACTION_STOP = "com.saeed.saleem.STOP_WAKE"
+        const val ACTION_START_LIVE = "com.saeed.saleem.START_LIVE"
+        const val ACTION_LIVE_STATUS = "com.saeed.saleem.LIVE_STATUS"
+        const val ACTION_LIVE_TRANSCRIPT = "com.saeed.saleem.LIVE_TRANSCRIPT"
+        const val EXTRA_LIVE_TEXT = "live_text"
+        const val EXTRA_LIVE_IS_USER = "live_is_user"
         const val ACTION_WAKE = "com.saeed.saleem.WAKE_PHRASE"
         const val EXTRA_COMMAND = "command"
         const val ACTION_AVATAR_STATE = "com.saeed.saleem.AVATAR_STATE"
@@ -48,6 +53,7 @@ class WakeWordService : Service(), RecognitionListener {
     private var mediaPlayer: MediaPlayer? = null
     private var speech: TextToSpeech? = null
     private var speechReady = false
+    @Volatile private var liveSession: GeminiLiveSession? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -73,6 +79,16 @@ class WakeWordService : Service(), RecognitionListener {
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
+            }
+            ACTION_START_LIVE -> {
+                stopping = false
+                try {
+                    startForeground(NOTIFICATION_ID, buildNotification("سليم بيجهز المحادثة الصوتية…"))
+                    startLiveConversation(null)
+                } catch (_: Exception) {
+                    stopSelf()
+                }
+                return START_STICKY
             }
             else -> {
                 stopping = false
@@ -192,6 +208,8 @@ class WakeWordService : Service(), RecognitionListener {
         try { mediaPlayer?.stop(); mediaPlayer?.release() } catch (_: Exception) {}
         mediaPlayer = null
         try { speech?.stop() } catch (_: Exception) {}
+        try { liveSession?.close() } catch (_: Exception) {}
+        liveSession = null
         try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
         recognizer = null
         active = false
@@ -244,28 +262,74 @@ class WakeWordService : Service(), RecognitionListener {
         val aliases = listOf("يا سليم", "سليم", "يا سلييم")
         val alias = aliases.firstOrNull { text.contains(it) } ?: return false
         val command = text.substringAfter(alias).trim()
-        if (command.isBlank()) {
-            notifyStatus("أنا معاك. اتكلم دلوقتي")
-            if (MainActivity.isActive) {
-                sendBroadcast(Intent(ACTION_WAKE).setPackage(packageName).putExtra(EXTRA_COMMAND, ""))
-            } else {
-                val open = Intent(this, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    .putExtra(MainActivity.EXTRA_LISTEN_NOW, true)
-                try { startActivity(open) } catch (_: Exception) {}
-            }
-            return false
-        }
-        if (MainActivity.isActive) {
-            sendBroadcast(Intent(ACTION_WAKE).setPackage(packageName).putExtra(EXTRA_COMMAND, command))
-            return false
-        }
-        if (runNativeShortcut(command)) {
+        if (command.isNotBlank() && runNativeShortcut(command)) {
             setAvatarState("happy")
             return false
         }
-        answerInBackground(command)
+        startLiveConversation(command.ifBlank { null })
         return true
+    }
+
+    private fun startLiveConversation(firstPrompt: String?) {
+        if (liveSession != null) {
+            if (!firstPrompt.isNullOrBlank()) liveSession?.sendText(firstPrompt)
+            notifyLiveStatus("سليم سامعك")
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            notifyLiveStatus("اسمح لسليم باستخدام الميكروفون من إعدادات التطبيق.")
+            return
+        }
+        val key = ApiKeyVault.read(this)
+        if (key.isNullOrBlank()) {
+            notifyLiveStatus("أضف مفتاح Gemini API من إعدادات سليم أولاً.")
+            val open = Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            try { startActivity(open) } catch (_: Exception) {}
+            return
+        }
+        active = false
+        handler.removeCallbacks(restartRunnable)
+        try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
+        recognizer = null
+        try { routeBluetoothInput() } catch (_: Exception) {}
+        setAvatarState("listening")
+        notifyLiveStatus("سليم بيتصل...")
+        val session = GeminiLiveSession(
+            key,
+            onStatus = { status ->
+                handler.post {
+                    if (liveSession != null) {
+                        notifyLiveStatus(status)
+                        setAvatarState(if (status.contains("بيتكلم")) "speaking" else "listening")
+                    }
+                }
+            },
+            onTranscript = { text, isUser ->
+                sendBroadcast(Intent(ACTION_LIVE_TRANSCRIPT)
+                    .setPackage(packageName)
+                    .putExtra(EXTRA_LIVE_TEXT, text)
+                    .putExtra(EXTRA_LIVE_IS_USER, isUser))
+            },
+            onError = { message ->
+                handler.post {
+                    liveSession = null
+                    notifyLiveStatus(message)
+                    setAvatarState("idle")
+                    restoreAudioRoute()
+                    if (!stopping) scheduleRestart()
+                }
+            }
+        )
+        liveSession = session
+        session.connect(firstPrompt)
+    }
+
+    private fun notifyLiveStatus(message: String) {
+        notifyStatus(message)
+        sendBroadcast(Intent(ACTION_LIVE_STATUS)
+            .setPackage(packageName)
+            .putExtra(EXTRA_LIVE_TEXT, message))
     }
 
     private fun setAvatarState(state: String) {
