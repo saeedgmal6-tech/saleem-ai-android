@@ -352,7 +352,7 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun speak(text: String) {
             if (ApiKeyVault.hasKey(activity)) {
-                OpenAiClient.speak(activity, text) { bytes ->
+                GeminiClient.speak(activity, text) { bytes ->
                     runOnUiThread {
                         if (bytes != null) {
                             try {
@@ -392,11 +392,11 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun askAi(prompt: String) {
             if (!ApiKeyVault.hasKey(activity)) {
-                val message = org.json.JSONObject.quote("لسه محتاج تضيف مفتاح OpenAI من إعدادات سليم.")
+                val message = org.json.JSONObject.quote("لسه محتاج تضيف مفتاح Gemini من إعدادات سليم.")
                 web.post { web.evaluateJavascript("window.onAiReply && window.onAiReply($message)", null) }
                 return
             }
-            OpenAiClient.ask(activity, prompt) { answer ->
+            GeminiClient.ask(activity, prompt) { answer ->
                 val safe = org.json.JSONObject.quote(answer)
                 web.post { web.evaluateJavascript("window.onAiReply && window.onAiReply($safe)", null) }
             }
