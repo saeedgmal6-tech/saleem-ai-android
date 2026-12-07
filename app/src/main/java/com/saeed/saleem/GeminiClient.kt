@@ -26,6 +26,51 @@ object GeminiClient {
     )
     private const val TTS_MODEL = "gemini-2.5-flash-preview-tts"
 
+
+    fun validateApiKey(context: Context, apiKey: String, callback: (Boolean, String) -> Unit) {
+        executor.execute {
+            var connection: HttpURLConnection? = null
+            val result = try {
+                val clean = apiKey.trim().removeSurrounding("\"").removeSurrounding("'")
+                if (clean.length !in 20..256 || clean.any { it.isWhitespace() }) {
+                    throw IllegalArgumentException("صيغة المفتاح غير مكتملة. انسخ المفتاح كاملاً من Google AI Studio.")
+                }
+                connection = URL("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1")
+                    .openConnection() as HttpURLConnection
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 15000
+                connection.readTimeout = 20000
+                connection.setRequestProperty("x-goog-api-key", clean)
+                connection.setRequestProperty("Accept", "application/json")
+                val status = connection.responseCode
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val output = ByteArrayOutputStream()
+                stream.use { input -> input.copyTo(output) }
+                val response = String(output.toByteArray(), StandardCharsets.UTF_8)
+                if (status in 200..299) {
+                    ApiKeyVault.save(context, clean)
+                    true to "تم التحقق من المفتاح وحفظه بأمان."
+                } else {
+                    val details = try {
+                        JSONObject(response).optJSONObject("error")?.optString("message")
+                    } catch (_: Exception) { null }
+                    val message = when (status) {
+                        400, 401 -> "Google رفض المفتاح. تأكد أنه مفتاح Gemini API من Google AI Studio وليس مفتاح مشروع آخر."
+                        403 -> "المفتاح وصل إلى Google، لكن صلاحية Gemini API مرفوضة. راجع قيود المفتاح وتفعيل Gemini API."
+                        429 -> "المفتاح معروف، لكن وصلت إلى حد الطلبات أو الحصة. راجع حدود الاستخدام في Google AI Studio."
+                        else -> details?.takeIf { it.isNotBlank() } ?: "تعذر التحقق من المفتاح (HTTP $status)."
+                    }
+                    false to message
+                }
+            } catch (e: Exception) {
+                false to (e.message ?: "تعذر الاتصال للتحقق من المفتاح. راجع الإنترنت.")
+            } finally {
+                connection?.disconnect()
+            }
+            callback(result.first, result.second)
+        }
+    }
+
     fun ask(context: Context, prompt: String, callback: (String) -> Unit) {
         executor.execute {
             val answer = try {
