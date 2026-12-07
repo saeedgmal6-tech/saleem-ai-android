@@ -16,6 +16,7 @@ import org.json.JSONObject
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Persistent Gemini Live audio session.
@@ -39,6 +40,7 @@ class GeminiLiveSession(
 
     private val running = AtomicBoolean(false)
     private val setupReady = AtomicBoolean(false)
+    private val playbackEpoch = AtomicInteger(0)
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
@@ -113,13 +115,12 @@ class GeminiLiveSession(
                 ?: root.optJSONObject("server_content")
             if (serverContent != null) {
                 if (serverContent.optBoolean("interrupted", false)) {
-                    playbackExecutor.execute {
-                        try {
-                            player?.pause()
-                            player?.flush()
-                            player?.play()
-                        } catch (_: Exception) {}
-                    }
+                    playbackEpoch.incrementAndGet()
+                    try {
+                        player?.pause()
+                        player?.flush()
+                        player?.play()
+                    } catch (_: Exception) {}
                     onStatus("سليم بيسمعك")
                 }
 
@@ -146,7 +147,8 @@ class GeminiLiveSession(
                         val encoded = inline?.optString("data").orEmpty()
                         if (encoded.isNotBlank()) {
                             val pcm = Base64.decode(encoded, Base64.DEFAULT)
-                            playbackExecutor.execute { playPcm(pcm) }
+                            val epoch = playbackEpoch.get()
+                            playbackExecutor.execute { playPcm(pcm, epoch) }
                             onStatus("سليم بيتكلم")
                         }
                     }
@@ -236,12 +238,12 @@ class GeminiLiveSession(
         }
     }
 
-    private fun playPcm(bytes: ByteArray) {
-        if (!running.get()) return
+    private fun playPcm(bytes: ByteArray, epoch: Int) {
+        if (!running.get() || epoch != playbackEpoch.get()) return
         val output = player ?: return
         try {
             var offset = 0
-            while (offset < bytes.size && running.get()) {
+            while (offset < bytes.size && running.get() && epoch == playbackEpoch.get()) {
                 val written = output.write(bytes, offset, bytes.size - offset, AudioTrack.WRITE_BLOCKING)
                 if (written <= 0) break
                 offset += written
