@@ -13,6 +13,7 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONObject
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -36,6 +37,56 @@ class GeminiLiveSession(
         private const val CHANNEL_OUT = AudioFormat.CHANNEL_OUT_MONO
         private const val ENCODING = AudioFormat.ENCODING_PCM_16BIT
         private const val CHUNK_BYTES = 1024
+
+        fun validateConnection(apiKey: String): Pair<Boolean, String> {
+            val client = OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(0, TimeUnit.MILLISECONDS)
+                .build()
+            val latch = CountDownLatch(1)
+            var accepted = false
+            var detail = "تعذر تأكيد اتصال Gemini Live."
+            val request = Request.Builder()
+                .url("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=$apiKey")
+                .build()
+            val socket = client.newWebSocket(request, object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    val setup = JSONObject().put("setup", JSONObject().put("model", "models/$MODEL"))
+                    if (!webSocket.send(setup.toString())) {
+                        detail = "تعذر إرسال اختبار Gemini Live."
+                        latch.countDown()
+                    }
+                }
+
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    try {
+                        val message = JSONObject(text)
+                        if (message.has("setupComplete") || message.has("setup_complete")) {
+                            accepted = true
+                            detail = "تم التحقق من مفتاح Gemini وGemini Live بنجاح."
+                            latch.countDown()
+                        } else if (message.has("error")) {
+                            detail = message.optJSONObject("error")?.optString("message")
+                                ?.takeIf { it.isNotBlank() } ?: "Google رفض اتصال Gemini Live."
+                            latch.countDown()
+                        }
+                    } catch (_: Exception) {
+                        detail = "استجابة اختبار Gemini Live غير مفهومة."
+                        latch.countDown()
+                    }
+                }
+
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                    detail = t.message ?: "تعذر الاتصال بخدمة Gemini Live."
+                    latch.countDown()
+                }
+            })
+            val completed = try { latch.await(18, TimeUnit.SECONDS) } catch (_: InterruptedException) { false }
+            if (!completed) detail = "انتهت مهلة اختبار Gemini Live. تأكد من الإنترنت وإتاحة النموذج للمفتاح."
+            try { socket.close(1000, "Validation complete") } catch (_: Exception) {}
+            client.dispatcher.executorService.shutdown()
+            return accepted to detail
+        }
     }
 
     private val running = AtomicBoolean(false)
