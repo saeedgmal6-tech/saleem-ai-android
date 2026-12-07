@@ -48,8 +48,19 @@ object GeminiClient {
                 stream.use { input -> input.copyTo(output) }
                 val response = String(output.toByteArray(), StandardCharsets.UTF_8)
                 if (status in 200..299) {
+                    val testBody = JSONObject()
+                        .put("contents", JSONArray().put(JSONObject()
+                            .put("role", "user")
+                            .put("parts", JSONArray().put(JSONObject().put("text", "قل: تم")))))
+                        .put("generationConfig", JSONObject().put("maxOutputTokens", 8))
+                    val testResponse = generateWithModelPool(clean, testBody)
+                    val testParts = testResponse.optJSONArray("candidates")?.optJSONObject(0)
+                        ?.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
+                    if (extractText(testParts).isBlank()) {
+                        throw IllegalStateException("المفتاح اتقبل، لكن Gemini لم يرجع استجابة اختبار. راجع صلاحية النماذج وحدود الاستخدام.")
+                    }
                     ApiKeyVault.save(context, clean)
-                    true to "تم التحقق من المفتاح وحفظه بأمان."
+                    true to "تم اختبار المفتاح فعلياً مع Gemini، وحُفظ بأمان على الهاتف."
                 } else {
                     val details = try {
                         JSONObject(response).optJSONObject("error")?.optString("message")
