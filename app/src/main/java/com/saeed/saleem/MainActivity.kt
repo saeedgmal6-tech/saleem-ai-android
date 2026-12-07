@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     private val assistantRoleRequestCode = 415
     private var commandRecognizer: SpeechRecognizer? = null
     private var pendingAssistantInvocation = false
+    private var restartWakeAfterAssistant = false
     private var previousAudioMode = AudioManager.MODE_NORMAL
     private var audioManager: AudioManager? = null
 
@@ -191,6 +192,12 @@ class MainActivity : Activity() {
             Toast.makeText(this, "خدمة التعرف على الكلام غير متاحة. فعّل خدمة Google Speech في الهاتف.", Toast.LENGTH_LONG).show()
             return
         }
+        if (WakeWordService.isRunning && !restartWakeAfterAssistant) {
+            restartWakeAfterAssistant = true
+            stopService(Intent(this, WakeWordService::class.java))
+            web.postDelayed({ startAssistantCapture() }, 450)
+            return
+        }
         try {
             commandRecognizer?.cancel()
             commandRecognizer?.destroy()
@@ -209,6 +216,7 @@ class MainActivity : Activity() {
                         restoreAudioRoute()
                         web.evaluateJavascript("window.setAssistantStatus && window.setAssistantStatus('ماسمعتش كلام واضح. اضغط زر السماعة وجرّب تاني')", null)
                         releaseCommandRecognizer()
+                        restartWakeListenerIfNeeded()
                     }
                     override fun onResults(results: Bundle?) {
                         restoreAudioRoute()
@@ -216,6 +224,7 @@ class MainActivity : Activity() {
                         releaseCommandRecognizer()
                         if (phrase.isNotBlank()) dispatchPhrase(phrase)
                         else web.evaluateJavascript("window.setAssistantStatus && window.setAssistantStatus('ماوصلنيش كلام. جرّب تاني')", null)
+                        restartWakeListenerIfNeeded()
                     }
                     override fun onPartialResults(partialResults: Bundle?) {}
                     override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -234,6 +243,14 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             restoreAudioRoute()
             Toast.makeText(this, "تعذر تشغيل ميكروفون السماعة: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+            restartWakeListenerIfNeeded()
+        }
+    }
+
+    private fun restartWakeListenerIfNeeded() {
+        if (restartWakeAfterAssistant) {
+            restartWakeAfterAssistant = false
+            startListeningNow()
         }
     }
 
