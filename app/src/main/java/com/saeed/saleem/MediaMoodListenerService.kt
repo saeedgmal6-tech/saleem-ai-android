@@ -44,7 +44,11 @@ class MediaMoodListenerService : NotificationListenerService() {
                             analyzeTrack(controller)
                         }
                         override fun onPlaybackStateChanged(state: android.media.session.PlaybackState?) {
-                            analyzeTrack(controller)
+                            if (state?.state == android.media.session.PlaybackState.STATE_PLAYING) {
+                                analyzeTrack(controller)
+                            } else {
+                                publishMood("idle")
+                            }
                         }
                     }
                     callbacks[id] = callback
@@ -76,7 +80,7 @@ class MediaMoodListenerService : NotificationListenerService() {
         lastTrack = track
         lastAnalysisAt = SystemClock.elapsedRealtime()
         if (!ApiKeyVault.hasKey(this)) {
-            publishMood("dance")
+            publishMood("idle")
             return
         }
         val prompt = "أنت محلل موسيقي. استنتج المزاج الأقرب للأغنية من بياناتها فقط، ولا تدّع أنك سمعت الصوت. العنوان: $title. الفنان: $artist. أجب بكلمة واحدة فقط: حزين أو مبهج أو هادئ أو محايد."
@@ -86,7 +90,7 @@ class MediaMoodListenerService : NotificationListenerService() {
                 value.contains("حزين") -> "sad"
                 value.contains("مبهج") || value.contains("راقص") -> "dance"
                 value.contains("هادئ") || value.contains("محايد") -> "idle"
-                else -> "dance"
+                else -> "idle"
             }
             publishMood(mood)
         }
