@@ -321,6 +321,7 @@ class WakeWordService : Service(), RecognitionListener {
                     .putExtra(EXTRA_LIVE_TEXT, text)
                     .putExtra(EXTRA_LIVE_IS_USER, isUser))
             },
+            onToolCall = { name, args -> executeLiveTool(name, args) },
             onError = { message ->
                 handler.post {
                     liveSession = null
@@ -333,6 +334,51 @@ class WakeWordService : Service(), RecognitionListener {
         )
         liveSession = session
         session.connect(firstPrompt)
+    }
+
+    private fun executeLiveTool(name: String, args: org.json.JSONObject): String {
+        return when (name) {
+            "open_app" -> {
+                val packages = mapOf(
+                    "youtube" to "com.google.android.youtube",
+                    "whatsapp" to "com.whatsapp",
+                    "gmail" to "com.google.android.gm",
+                    "maps" to "com.google.android.apps.maps",
+                    "chrome" to "com.android.chrome"
+                )
+                val app = args.optString("app").lowercase()
+                val packageName = packages[app] ?: return "التطبيق المطلوب غير مدعوم."
+                val launch = packageManager.getLaunchIntentForPackage(packageName)
+                    ?: return "التطبيق المطلوب غير مثبت."
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(launch)
+                "تم فتح التطبيق."
+            }
+            "web_search" -> {
+                val query = args.optString("query").trim()
+                if (query.isBlank()) return "لم يصلني نص البحث."
+                val uri = android.net.Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(query))
+                startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                "تم فتح البحث."
+            }
+            "set_reminder" -> {
+                val seconds = args.optInt("seconds", 0).coerceAtLeast(5)
+                val message = args.optString("message").ifBlank { "حان موعد التذكير" }
+                ReminderScheduler.schedule(this, seconds, message)
+                "تم ضبط التذكير."
+            }
+            "avatar_action" -> {
+                val action = args.optString("action", "idle")
+                val state = if (action in listOf("walk", "dance")) action else "idle"
+                setAvatarState(state)
+                when (state) {
+                    "walk" -> "بدأت أمشي."
+                    "dance" -> "بدأت أرقص."
+                    else -> "وقفت الحركة."
+                }
+            }
+            else -> "الأداة المطلوبة غير متاحة."
+        }
     }
 
     private fun notifyLiveStatus(message: String) {
