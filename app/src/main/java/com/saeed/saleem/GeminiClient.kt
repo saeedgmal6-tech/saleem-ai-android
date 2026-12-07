@@ -14,10 +14,16 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
+import java.util.concurrent.ExecutorCompletionService
 
 object GeminiClient {
     private val executor = Executors.newCachedThreadPool()
-    private const val MODEL = "gemini-2.5-flash"
+    private val CHAT_MODELS = listOf(
+        "gemini-3.8-flash",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite"
+    )
     private const val TTS_MODEL = "gemini-2.5-flash-preview-tts"
 
     fun ask(context: Context, prompt: String, callback: (String) -> Unit) {
@@ -131,7 +137,37 @@ object GeminiClient {
             ))))
             .put("contents", contents)
             .put("tools", tools)
-        return requestJson(key, MODEL, body)
+        return generateWithModelPool(key, body)
+    }
+
+    // Launch independent model requests together. The first valid answer wins;
+    // failed, unavailable, overloaded, or empty models are skipped automatically.
+    private fun generateWithModelPool(key: String, body: JSONObject): JSONObject {
+        val completion = ExecutorCompletionService<JSONObject>(executor)
+        CHAT_MODELS.forEach { model ->
+            completion.submit(java.util.concurrent.Callable {
+                requestJson(key, model, JSONObject(body.toString()))
+            })
+        }
+        val errors = mutableListOf<String>()
+        repeat(CHAT_MODELS.size) {
+            try {
+                val response = completion.take().get()
+                val candidate = response.optJSONArray("candidates")?.optJSONObject(0)
+                val parts = candidate?.optJSONObject("content")?.optJSONArray("parts")
+                if (candidate != null && parts != null && parts.length() > 0) {
+                    return response
+                }
+                errors.add("أحد نماذج Gemini رجع استجابة فارغة.")
+            } catch (e: Exception) {
+                val cause = e.cause ?: e
+                errors.add(cause.message ?: "تعذر الوصول إلى أحد نماذج Gemini.")
+            }
+        }
+        throw IllegalStateException(
+            errors.firstOrNull { it.isNotBlank() }
+                ?: "كل نماذج Gemini غير متاحة حالياً. تحقق من الإنترنت ومفتاح API وحدود الاستخدام."
+        )
     }
 
     private fun requestJson(key: String, model: String, body: JSONObject): JSONObject {
