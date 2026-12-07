@@ -463,6 +463,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun startVoiceCapture() { runOnUiThread { startAssistantCapture() } }
         @JavascriptInterface fun stopWake() { runOnUiThread { stopListening() } }
         @JavascriptInterface fun requestAssistantRole() { runOnUiThread { this@MainActivity.requestAssistantRole() } }
+        @JavascriptInterface fun openMusicAccessSettings() { runOnUiThread { try { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } catch (_: Exception) { Toast.makeText(activity, "افتح إعدادات الوصول إلى الإشعارات وفعّل سليم", Toast.LENGTH_LONG).show() } } }
         @JavascriptInterface fun callContact() { runOnUiThread { pickContactForCall() } }
 
         @JavascriptInterface fun showBubble() {
