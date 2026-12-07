@@ -39,6 +39,8 @@ class MainActivity : Activity() {
     private val assistantRoleRequestCode = 415
     private var commandRecognizer: SpeechRecognizer? = null
     private var pendingAssistantInvocation = false
+    private var pendingVoicePhrase: String? = null
+    private var pageLoaded = false
     private var restartWakeAfterAssistant = false
     private var previousAudioMode = AudioManager.MODE_NORMAL
     private var audioManager: AudioManager? = null
@@ -64,9 +66,15 @@ class MainActivity : Activity() {
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                pageLoaded = true
                 if (pendingAssistantInvocation) {
                     pendingAssistantInvocation = false
                     web.postDelayed({ startAssistantCapture() }, 350)
+                } else {
+                    pendingVoicePhrase?.let { phrase ->
+                        pendingVoicePhrase = null
+                        dispatchPhrase(phrase)
+                    }
                 }
             }
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
@@ -112,10 +120,14 @@ class MainActivity : Activity() {
             return
         }
         val phrase = intent?.getStringExtra(WakeWordService.EXTRA_COMMAND) ?: return
-        dispatchPhrase(phrase)
+        if (pageLoaded) dispatchPhrase(phrase) else pendingVoicePhrase = phrase
     }
 
     private fun dispatchPhrase(phrase: String) {
+        if (!pageLoaded) {
+            pendingVoicePhrase = phrase
+            return
+        }
         val safe = org.json.JSONObject.quote(phrase)
         web.post { web.evaluateJavascript("window.handleVoiceCommand && window.handleVoiceCommand($safe)", null) }
     }
