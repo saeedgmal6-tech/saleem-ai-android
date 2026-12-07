@@ -189,7 +189,7 @@ class GeminiLiveSession(
             .put("type", "OBJECT")
             .put("properties", JSONObject().put("action", JSONObject()
                 .put("type", "STRING")
-                .put("enum", org.json.JSONArray(listOf("walk", "dance", "idle")))))
+                .put("enum", org.json.JSONArray(listOf("walk", "run", "dance", "idle")))))
             .put("required", org.json.JSONArray().put("action"))
         declarations.put(JSONObject()
             .put("name", "avatar_action")
