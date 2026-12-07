@@ -275,8 +275,8 @@ class WakeWordService : Service(), RecognitionListener {
     private fun answerInBackground(command: String) {
         speaking = true
         active = false
-        setAvatarState("thinking")
-        notifyStatus("سليم بيفكر في طلبك…")
+        setAvatarState("idle")
+        notifyStatus("سليم معاك")
         if (!ApiKeyVault.hasKey(this)) {
             speakFallback("محتاج تضيف مفتاح Gemini API من إعدادات سليم الأول.")
             return
