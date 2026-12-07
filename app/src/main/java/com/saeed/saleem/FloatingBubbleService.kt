@@ -129,7 +129,7 @@ class FloatingBubbleService : Service() {
         view.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    walkingAcrossScreen = false
+                    movingAcrossScreen = false
                     handler.removeCallbacks(walkRunnable)
                     startX = params.x
                     startY = params.y
@@ -174,7 +174,7 @@ class FloatingBubbleService : Service() {
     }
 
     override fun onDestroy() {
-        walkingAcrossScreen = false
+        movingAcrossScreen = false
         handler.removeCallbacksAndMessages(null)
         try {
             unregisterReceiver(stateReceiver)
