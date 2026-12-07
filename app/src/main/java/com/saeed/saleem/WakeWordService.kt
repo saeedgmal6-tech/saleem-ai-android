@@ -223,9 +223,15 @@ class WakeWordService : Service(), RecognitionListener {
         val alias = aliases.firstOrNull { text.contains(it) } ?: return
         val command = text.substringAfter(alias).trim()
         if (command.isBlank()) {
-            notifyStatus("أنا سامعك. قول الأمر بعد يا سليم")
-            val open = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            try { startActivity(open) } catch (_: Exception) {}
+            notifyStatus("أنا سامعك. اتكلم دلوقتي")
+            if (MainActivity.isActive) {
+                sendBroadcast(Intent(ACTION_WAKE).setPackage(packageName).putExtra(EXTRA_COMMAND, ""))
+            } else {
+                val open = Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(MainActivity.EXTRA_LISTEN_NOW, true)
+                try { startActivity(open) } catch (_: Exception) {}
+            }
             return
         }
         if (MainActivity.isActive) {
