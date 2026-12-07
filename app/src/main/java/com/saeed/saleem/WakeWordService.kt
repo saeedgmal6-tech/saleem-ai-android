@@ -28,6 +28,8 @@ class WakeWordService : Service(), RecognitionListener {
         const val EXTRA_COMMAND = "command"
         private const val CHANNEL = "saleem_listener"
         private const val NOTIFICATION_ID = 701
+        @Volatile var isRunning: Boolean = false
+            private set
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -40,6 +42,7 @@ class WakeWordService : Service(), RecognitionListener {
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         createChannel()
     }
@@ -276,6 +279,7 @@ class WakeWordService : Service(), RecognitionListener {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onDestroy() {
         stopListening()
+        isRunning = false
         super.onDestroy()
     }
 }
