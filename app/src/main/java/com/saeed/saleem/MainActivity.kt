@@ -371,6 +371,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun hasApiKey(): Boolean = ApiKeyVault.hasKey(activity)
         @JavascriptInterface fun clearApiKey() { ApiKeyVault.clear(activity) }
         @JavascriptInterface fun startWake() { runOnUiThread { requestAndStartListening() } }
+        @JavascriptInterface fun startVoiceCapture() { runOnUiThread { startAssistantCapture() } }
         @JavascriptInterface fun stopWake() { runOnUiThread { stopListening() } }
         @JavascriptInterface fun requestAssistantRole() { runOnUiThread { this@MainActivity.requestAssistantRole() } }
 
