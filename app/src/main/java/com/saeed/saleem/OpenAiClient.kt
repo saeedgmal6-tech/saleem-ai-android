@@ -82,7 +82,7 @@ object OpenAiClient {
         tools.put(functionTool("set_reminder", "Schedule a reminder after a number of seconds.", JSONObject()
             .put("type", "object")
             .put("properties", JSONObject()
-                .put("seconds", JSONObject().put("type", "integer").put("minimum", 5).put("maximum", 604800))
+                .put("seconds", JSONObject().put("type", "integer"))
                 .put("message", JSONObject().put("type", "string")))
             .put("required", JSONArray(listOf("seconds", "message")))
             .put("additionalProperties", false)))
