@@ -1,0 +1,1 @@
+-keepclassmembers class com.saeed.saleem.MainActivity$WebBridge { *; }
