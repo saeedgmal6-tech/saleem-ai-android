@@ -84,7 +84,14 @@ class FloatingBubbleService : Service() {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    val safeMood = org.json.JSONObject.quote(mood)
+                    view?.evaluateJavascript("window.setMood && window.setMood($safeMood)", null)
+                    view?.evaluateJavascript("window.setDirection && window.setDirection($moveDirection)", null)
+                }
+            }
             webChromeClient = WebChromeClient()
             addJavascriptInterface(object {
                 @android.webkit.JavascriptInterface
@@ -154,6 +161,11 @@ class FloatingBubbleService : Service() {
                 MotionEvent.ACTION_UP -> {
                     if (!dragged) {
                         view.evaluateJavascript("window.SaleemOverlay && window.SaleemOverlay.tap()", null)
+                    }
+                    if (mood == "walk" || mood == "run") {
+                        movingAcrossScreen = true
+                        handler.removeCallbacks(walkRunnable)
+                        handler.post(walkRunnable)
                     }
                     true
                 }
