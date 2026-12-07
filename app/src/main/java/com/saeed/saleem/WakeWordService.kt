@@ -186,7 +186,7 @@ class WakeWordService : Service(), RecognitionListener {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-EG")
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-EG")
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
                 putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
             }
@@ -249,7 +249,14 @@ class WakeWordService : Service(), RecognitionListener {
         if (!handled) scheduleRestart()
     }
 
-    override fun onPartialResults(partialResults: android.os.Bundle?) {}
+    override fun onPartialResults(partialResults: android.os.Bundle?) {
+        if (liveSession != null || stopping) return
+        val phrase = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+        val normalized = normalize(phrase)
+        if (normalized.contains("يا سليم") || normalized.startsWith("سليم")) {
+            processPhrase(phrase)
+        }
+    }
     override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
 
     private fun normalize(value: String): String = value.lowercase(Locale("ar", "EG"))
@@ -258,6 +265,7 @@ class WakeWordService : Service(), RecognitionListener {
         .replace(Regex("\\s+"), " ").trim()
 
     private fun processPhrase(raw: String): Boolean {
+        if (liveSession != null || stopping) return true
         val text = normalize(raw)
         val aliases = listOf("يا سليم", "سليم", "يا سلييم")
         val alias = aliases.firstOrNull { text.contains(it) } ?: return false
