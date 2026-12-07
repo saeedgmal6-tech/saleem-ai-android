@@ -174,11 +174,11 @@ object GeminiClient {
             JSONObject().put("type", "OBJECT")
                 .put("properties", JSONObject().put("query", JSONObject().put("type", "STRING")))
                 .put("required", JSONArray().put("query"))))
-        declarations.put(functionDeclaration("avatar_action", "Change Saleem's avatar animation when the user asks it to walk, dance, or stop.",
+        declarations.put(functionDeclaration("avatar_action", "Change Saleem's avatar animation when the user asks it to walk, run, dance, or stop.",
             JSONObject().put("type", "OBJECT")
                 .put("properties", JSONObject().put("action", JSONObject()
                     .put("type", "STRING")
-                    .put("enum", JSONArray(listOf("walk", "dance", "idle")))))
+                    .put("enum", JSONArray(listOf("walk", "run", "dance", "idle")))))
                 .put("required", JSONArray().put("action"))))
         declarations.put(functionDeclaration("set_reminder", "Schedule a reminder after a number of seconds.",
             JSONObject().put("type", "OBJECT")
@@ -325,12 +325,13 @@ object GeminiClient {
             }
             "avatar_action" -> {
                 val action = args.optString("action", "idle")
-                val state = if (action in listOf("walk", "dance")) action else "idle"
+                val state = if (action in listOf("walk", "run", "dance")) action else "idle"
                 context.sendBroadcast(Intent(WakeWordService.ACTION_AVATAR_STATE)
                     .setPackage(context.packageName)
                     .putExtra(WakeWordService.EXTRA_STATE, state))
                 when (state) {
                     "walk" -> "بدأت أمشي قدامك."
+                    "run" -> "بدأت أجري."
                     "dance" -> "يلا نرقص!"
                     else -> "وقفت الحركة."
                 }
