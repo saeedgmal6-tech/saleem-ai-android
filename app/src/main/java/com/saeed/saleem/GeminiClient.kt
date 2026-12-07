@@ -59,12 +59,8 @@ object GeminiClient {
                     if (extractText(testParts).isBlank()) {
                         throw IllegalStateException("المفتاح اتقبل، لكن Gemini لم يرجع استجابة اختبار. راجع صلاحية النماذج وحدود الاستخدام.")
                     }
-                    val liveCheck = GeminiLiveSession.validateConnection(clean)
-                    if (!liveCheck.first) {
-                        throw IllegalStateException("مفتاح Gemini صالح للطلبات العادية، لكن اتصال الصوت المباشر لم ينجح: ${liveCheck.second}")
-                    }
                     ApiKeyVault.save(context, clean)
-                    true to "تم اختبار Gemini وGemini Live، وحُفظ المفتاح بأمان على الهاتف."
+                    true to "المفتاح صحيح وتم حفظه بأمان على الهاتف. اختبار الصوت المباشر يتم عند بدء المحادثة، ولن يمنعك من حفظ مفتاح صالح."
                 } else {
                     val details = try {
                         JSONObject(response).optJSONObject("error")?.optString("message")
