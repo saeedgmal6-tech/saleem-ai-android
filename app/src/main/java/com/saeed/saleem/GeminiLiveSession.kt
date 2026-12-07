@@ -193,7 +193,7 @@ class GeminiLiveSession(
             .put("required", org.json.JSONArray().put("action"))
         declarations.put(JSONObject()
             .put("name", "avatar_action")
-            .put("description", "Change the avatar animation to walk, dance, or idle.")
+            .put("description", "Change the avatar animation to walk, run, dance, or idle.")
             .put("parameters", avatarParameters))
 
         return org.json.JSONArray().put(JSONObject().put("functionDeclarations", declarations))
