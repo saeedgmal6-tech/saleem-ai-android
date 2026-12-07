@@ -24,24 +24,26 @@ class FloatingBubbleService : Service() {
     private var overlayParams: WindowManager.LayoutParams? = null
     private val handler = Handler(Looper.getMainLooper())
     private var mood = "idle"
-    private var walkingAcrossScreen = false
-    private var walkDirection = 1
+    private var movingAcrossScreen = false
+    private var moveDirection = 1
 
     private val walkRunnable = object : Runnable {
         override fun run() {
-            if (!walkingAcrossScreen) return
+            if (!movingAcrossScreen) return
             val view = avatarView ?: return
             val params = overlayParams ?: return
             val manager = windowManager ?: return
             val maxX = (resources.displayMetrics.widthPixels - params.width).coerceAtLeast(0)
-            val step = (4 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
-            if (params.x >= maxX) walkDirection = -1
-            if (params.x <= 0) walkDirection = 1
-            params.x = (params.x + walkDirection * step).coerceIn(0, maxX)
+            val speed = if (mood == "run") 13 else 4
+            val step = (speed * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+            if (params.x >= maxX) moveDirection = -1
+            if (params.x <= 0) moveDirection = 1
+            params.x = (params.x + moveDirection * step).coerceIn(0, maxX)
+            view.evaluateJavascript("window.setDirection && window.setDirection(" + moveDirection + ")", null)
             try {
                 manager.updateViewLayout(view, params)
             } catch (_: Exception) {
-                walkingAcrossScreen = false
+                movingAcrossScreen = false
                 return
             }
             handler.postDelayed(this, 32)
@@ -56,9 +58,9 @@ class FloatingBubbleService : Service() {
                 "window.setMood && window.setMood(" + org.json.JSONObject.quote(mood) + ")",
                 null
             )
-            walkingAcrossScreen = mood == "walk"
+            movingAcrossScreen = mood == "walk" || mood == "run"
             handler.removeCallbacks(walkRunnable)
-            if (walkingAcrossScreen) handler.post(walkRunnable)
+            if (movingAcrossScreen) handler.post(walkRunnable)
         }
     }
 
@@ -162,8 +164,8 @@ class FloatingBubbleService : Service() {
         try {
             windowManager?.addView(view, params)
             avatarView = view
-            if (mood == "walk") {
-                walkingAcrossScreen = true
+            if (mood == "walk" || mood == "run") {
+                movingAcrossScreen = true
                 handler.post(walkRunnable)
             }
         } catch (_: Exception) {
