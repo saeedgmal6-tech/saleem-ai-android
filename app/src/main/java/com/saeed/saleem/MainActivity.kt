@@ -15,6 +15,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.provider.ContactsContract
+import android.app.AlertDialog
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -37,6 +39,7 @@ class MainActivity : Activity() {
     private lateinit var bridge: WebBridge
     private val requestCode = 410
     private val assistantRoleRequestCode = 415
+    private val contactPickerRequestCode = 416
     private var commandRecognizer: SpeechRecognizer? = null
     private var pendingAssistantInvocation = false
     private var pendingVoicePhrase: String? = null
@@ -101,6 +104,46 @@ class MainActivity : Activity() {
         else {
             @Suppress("DEPRECATION")
             registerReceiver(wakeReceiver, filter)
+        }
+    }
+
+
+    private fun pickContactForCall() {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 417)
+            return
+        }
+        try { startActivityForResult(Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI), contactPickerRequestCode) }
+        catch (_: Exception) { Toast.makeText(this, "تطبيق جهات الاتصال غير متاح", Toast.LENGTH_LONG).show() }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != contactPickerRequestCode || resultCode != RESULT_OK || data?.data == null) return
+        var name = "جهة الاتصال"
+        var number: String? = null
+        contentResolver.query(data.data!!, arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME, ContactsContract.Contacts.HAS_PHONE_NUMBER), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val contactId = cursor.getString(0)
+                name = cursor.getString(1) ?: name
+                if (cursor.getInt(2) > 0) {
+                    contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER), ContactsContract.CommonDataKinds.Phone.CONTACT_ID + "=?", arrayOf(contactId), null)?.use { phones ->
+                        if (phones.moveToFirst()) number = phones.getString(0)
+                    }
+                }
+            }
+        }
+        if (number.isNullOrBlank()) {
+            Toast.makeText(this, "جهة الاتصال دي مفيهاش رقم هاتف محفوظ", Toast.LENGTH_LONG).show()
+        } else {
+            AlertDialog.Builder(this).setTitle("الاتصال بـ " + name)
+                .setMessage("الرقم: " + number + "\nهل تريد فتح شاشة الاتصال؟")
+                .setNegativeButton("إلغاء", null)
+                .setPositiveButton("اتصال") { _, _ ->
+                    try { startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))) }
+                    catch (_: Exception) { Toast.makeText(this, "تعذر فتح تطبيق الهاتف", Toast.LENGTH_LONG).show() }
+                }.show()
         }
     }
 
@@ -308,6 +351,7 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (requestCode == 417) { if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) pickContactForCall(); return }
         if (requestCode != this.requestCode) return
         if (Build.VERSION.SDK_INT >= 31 && permissions.contains(Manifest.permission.BLUETOOTH_CONNECT)) {
             bluetoothPermissionAsked = true
@@ -419,6 +463,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun startVoiceCapture() { runOnUiThread { startAssistantCapture() } }
         @JavascriptInterface fun stopWake() { runOnUiThread { stopListening() } }
         @JavascriptInterface fun requestAssistantRole() { runOnUiThread { this@MainActivity.requestAssistantRole() } }
+        @JavascriptInterface fun callContact() { runOnUiThread { pickContactForCall() } }
 
         @JavascriptInterface fun showBubble() {
             runOnUiThread {
