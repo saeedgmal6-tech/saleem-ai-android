@@ -39,10 +39,10 @@ button{font:inherit;cursor:pointer}#shortcuts button{white-space:nowrap;backgrou
  <details id="settings">
   <summary>إعدادات الذكاء الاصطناعي والصوت</summary>
   <div id="settingsPanel">
-   <input id="apiKey" type="password" autocomplete="off" placeholder="الصق مفتاح OpenAI API هنا">
+   <input id="apiKey" type="password" autocomplete="off" placeholder="الصق مفتاح Gemini API هنا">
    <button class="smallBtn" id="saveKey">حفظ المفتاح</button>
    <button class="smallBtn" id="clearKey">مسح المفتاح</button>
-   <span id="keyHint">المفتاح يُشفّر ويُحفظ على هذا الهاتف فقط. لا ترسله في المحادثة ولا تضعه في GitHub. بعد الحفظ، يستخدم سليم OpenAI للفهم وصوتًا طبيعيًا.</span>
+   <span id="keyHint">المفتاح يُشفّر ويُحفظ على هذا الهاتف فقط. لا ترسله في المحادثة ولا تضعه في GitHub. بعد الحفظ، يستخدم سليم Gemini للفهم وتوليد صوت طبيعي.</span>
   </div>
  </details>
 </div>
@@ -134,8 +134,8 @@ document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>handle(b.dataset.
 $('#mic').onclick=()=>{if(window.SaleemAndroid)window.SaleemAndroid.startVoiceCapture();else status('الميكروفون متاح داخل التطبيق')};
 $('#assistantRole').onclick=()=>{if(window.SaleemAndroid)window.SaleemAndroid.requestAssistantRole()};
 $('#go').onclick=()=>{$('#start').style.display='none';if(window.SaleemAndroid){window.SaleemAndroid.startWake();status('سليم بيجهز الميكروفون')}else status('جاهز')};
-$('#saveKey').onclick=()=>{let key=$('#apiKey').value.trim();if(!key){$('#keyHint').textContent='الصق مفتاح OpenAI API أولاً.';return}if(window.SaleemAndroid){window.SaleemAndroid.saveApiKey(key);$('#apiKey').value='';$('#keyHint').textContent='تم إرسال المفتاح للحفظ المشفّر على الجهاز.';status('تم إعداد الذكاء الاصطناعي')}};
+$('#saveKey').onclick=()=>{let key=$('#apiKey').value.trim();if(!key){$('#keyHint').textContent='الصق مفتاح Gemini API أولاً.';return}if(window.SaleemAndroid){window.SaleemAndroid.saveApiKey(key);$('#apiKey').value='';$('#keyHint').textContent='تم إرسال المفتاح للحفظ المشفّر على الجهاز.';status('تم إعداد الذكاء الاصطناعي')}};
 $('#clearKey').onclick=()=>{if(window.SaleemAndroid){window.SaleemAndroid.clearApiKey();$('#keyHint').textContent='تم مسح المفتاح من هذا الجهاز.';status('تم مسح المفتاح')}};
-if(window.SaleemAndroid&&window.SaleemAndroid.hasApiKey())$('#keyHint').textContent='مفتاح OpenAI محفوظ بشكل مشفّر على هذا الجهاز.';
+if(window.SaleemAndroid&&window.SaleemAndroid.hasApiKey())$('#keyHint').textContent='مفتاح Gemini محفوظ بشكل مشفّر على هذا الجهاز.';
 </script>
 </body></html>
