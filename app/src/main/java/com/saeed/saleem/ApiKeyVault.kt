@@ -35,7 +35,7 @@ object ApiKeyVault {
 
     fun save(context: Context, apiKey: String) {
         val clean = apiKey.trim()
-        require(clean.startsWith("AIza") && clean.length > 20) { "مفتاح Gemini غير صحيح." }
+        require(clean.length in 20..256 && clean.none { it.isWhitespace() }) { "صيغة المفتاح غير مكتملة. الصق مفتاح Google AI Studio كاملاً بدون مسافات." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
         val encrypted = cipher.doFinal(clean.toByteArray(StandardCharsets.UTF_8))
