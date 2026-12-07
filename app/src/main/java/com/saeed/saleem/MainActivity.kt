@@ -29,7 +29,10 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 
 class MainActivity : Activity() {
-    companion object { @Volatile var isActive: Boolean = false }
+    companion object {
+        @Volatile var isActive: Boolean = false
+        const val EXTRA_LISTEN_NOW = "listen_now"
+    }
     private lateinit var web: WebView
     private lateinit var bridge: WebBridge
     private val requestCode = 410
@@ -44,7 +47,7 @@ class MainActivity : Activity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != WakeWordService.ACTION_WAKE) return
             val phrase = intent.getStringExtra(WakeWordService.EXTRA_COMMAND).orEmpty()
-            if (phrase.isNotBlank()) dispatchPhrase(phrase)
+            if (phrase.isNotBlank()) dispatchPhrase(phrase) else startAssistantCapture()
         }
     }
 
@@ -99,7 +102,7 @@ class MainActivity : Activity() {
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_ASSIST) {
+        if (intent?.action == Intent.ACTION_ASSIST || intent?.getBooleanExtra(EXTRA_LISTEN_NOW, false) == true) {
             pendingAssistantInvocation = true
             web.evaluateJavascript("window.showAssistantReady && window.showAssistantReady()", null)
             if (web.url?.contains("android_asset/index.html") == true) {
@@ -250,7 +253,7 @@ class MainActivity : Activity() {
     private fun restartWakeListenerIfNeeded() {
         if (restartWakeAfterAssistant) {
             restartWakeAfterAssistant = false
-            startListeningNow()
+            web.postDelayed({ startListeningNow() }, 2500)
         }
     }
 
