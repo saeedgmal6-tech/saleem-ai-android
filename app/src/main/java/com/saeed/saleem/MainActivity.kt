@@ -403,12 +403,13 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun saveApiKey(key: String) {
-            try {
-                ApiKeyVault.save(activity, key)
-                web.post { Toast.makeText(activity, "تم حفظ المفتاح مشفراً على الجهاز.", Toast.LENGTH_LONG).show() }
-            } catch (e: Exception) {
-                val safe = org.json.JSONObject.quote(e.message ?: "المفتاح غير صحيح")
-                web.post { web.evaluateJavascript("window.onAiReply && window.onAiReply($safe)", null) }
+            web.post { web.evaluateJavascript("window.onKeyResult && window.onKeyResult(false, 'جاري التحقق من المفتاح مع Google…')", null) }
+            GeminiClient.validateApiKey(activity, key) { success, message ->
+                val safe = org.json.JSONObject.quote(message)
+                web.post {
+                    web.evaluateJavascript("window.onKeyResult && window.onKeyResult($success, $safe)", null)
+                    if (success) Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
+                }
             }
         }
 
