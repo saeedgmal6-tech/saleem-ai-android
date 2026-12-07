@@ -33,7 +33,7 @@ button{font:inherit;cursor:pointer}#shortcuts button{white-space:nowrap;backgrou
 <div id="dock">
  <div id="shortcuts">
   <button data-c="افتح يوتيوب">▶ يوتيوب</button><button data-c="افتح واتساب">واتساب</button><button data-c="افتح جيميل">جيميل</button><button data-c="افتح الخرائط">الخرائط</button><button data-c="ابحث عن أخبار اليوم">بحث</button><button id="contacts">اتصل بجهة اتصال</button><button data-c="فكرني بعد 5 دقائق">تذكير 5 د</button>
-  <button id="assistantRole">ربط زر السماعة</button>
+  <button id="assistantRole">ربط زر السماعة</button><button id="musicAccess">تفعيل تفاعل الموسيقى</button>
  </div>
  <div id="entry"><button id="mic" aria-label="تحدث">🎙</button><input id="input" placeholder="اكتب أمرك لسليم…"><button id="send">إرسال</button></div>
  <details id="settings">
@@ -134,6 +134,7 @@ document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>handle(b.dataset.
 $('#mic').onclick=()=>{if(window.SaleemAndroid)window.SaleemAndroid.startVoiceCapture();else status('الميكروفون متاح داخل التطبيق')};
 $('#contacts').onclick=()=>{if(window.SaleemAndroid)window.SaleemAndroid.callContact();else status('الاتصال متاح داخل التطبيق')};
 $('#assistantRole').onclick=()=>{if(window.SaleemAndroid)window.SaleemAndroid.requestAssistantRole()};
+$('#musicAccess').onclick=()=>{if(window.SaleemAndroid)window.SaleemAndroid.openMusicAccessSettings();$('#reply').textContent='فعّل صلاحية الوصول إلى الإشعارات لسليم؛ عشان يقدر يعرف اسم الأغنية والفنان ويقدّر مزاجها.'};
 $('#go').onclick=()=>{$('#start').style.display='none';if(window.SaleemAndroid){window.SaleemAndroid.startWake();status('سليم بيجهز الميكروفون')}else status('جاهز')};
 $('#saveKey').onclick=()=>{let key=$('#apiKey').value.trim();if(!key){$('#keyHint').textContent='الصق مفتاح Gemini API أولاً.';return}if(window.SaleemAndroid){$('#saveKey').disabled=true;$('#keyHint').textContent='جاري اختبار المفتاح مع خوادم Google…';status('جاري التحقق');window.SaleemAndroid.saveApiKey(key)}};
 window.onKeyResult=(ok,message)=>{$('#saveKey').disabled=false;$('#keyHint').textContent=message;if(ok){$('#apiKey').value='';status('المفتاح متصل')}else status('تعذر التحقق من المفتاح')};
