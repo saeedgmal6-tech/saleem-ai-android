@@ -51,9 +51,21 @@ class MainActivity : Activity() {
 
     private val wakeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action != WakeWordService.ACTION_WAKE) return
-            val phrase = intent.getStringExtra(WakeWordService.EXTRA_COMMAND).orEmpty()
-            if (phrase.isNotBlank()) dispatchPhrase(phrase) else startAssistantCapture()
+            when (intent?.action) {
+                WakeWordService.ACTION_WAKE -> {
+                    val phrase = intent.getStringExtra(WakeWordService.EXTRA_COMMAND).orEmpty()
+                    if (phrase.isNotBlank()) dispatchPhrase(phrase) else startAssistantCapture()
+                }
+                WakeWordService.ACTION_LIVE_STATUS -> {
+                    val message = org.json.JSONObject.quote(intent.getStringExtra(WakeWordService.EXTRA_LIVE_TEXT).orEmpty())
+                    web.post { web.evaluateJavascript("window.setAssistantStatus && window.setAssistantStatus($message)", null) }
+                }
+                WakeWordService.ACTION_LIVE_TRANSCRIPT -> {
+                    val message = org.json.JSONObject.quote(intent.getStringExtra(WakeWordService.EXTRA_LIVE_TEXT).orEmpty())
+                    val isUser = intent.getBooleanExtra(WakeWordService.EXTRA_LIVE_IS_USER, false)
+                    web.post { web.evaluateJavascript("window.onLiveText && window.onLiveText($message, $isUser)", null) }
+                }
+            }
         }
     }
 
@@ -99,7 +111,11 @@ class MainActivity : Activity() {
     }
 
     private fun registerWakeReceiver() {
-        val filter = IntentFilter(WakeWordService.ACTION_WAKE)
+        val filter = IntentFilter().apply {
+            addAction(WakeWordService.ACTION_WAKE)
+            addAction(WakeWordService.ACTION_LIVE_STATUS)
+            addAction(WakeWordService.ACTION_LIVE_TRANSCRIPT)
+        }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(wakeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else {
             @Suppress("DEPRECATION")
@@ -247,10 +263,6 @@ class MainActivity : Activity() {
             requestPermissions(requiredPermissions(false), requestCode)
             return
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            Toast.makeText(this, "خدمة التعرف على الكلام غير متاحة. فعّل خدمة Google Speech في الهاتف.", Toast.LENGTH_LONG).show()
-            return
-        }
         if (Build.VERSION.SDK_INT >= 31 &&
             checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED &&
             !bluetoothPermissionAsked) {
@@ -259,58 +271,15 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), requestCode)
             return
         }
-        if (WakeWordService.isRunning && !restartWakeAfterAssistant) {
-            restartWakeAfterAssistant = true
-            stopService(Intent(this, WakeWordService::class.java))
-            web.postDelayed({ startAssistantCapture() }, 450)
-            return
-        }
         try {
-            commandRecognizer?.cancel()
-            commandRecognizer?.destroy()
-            val route = routeAudioToBluetooth()
-            web.evaluateJavascript("window.setAssistantStatus && window.setAssistantStatus('سامعك عبر $route')", null)
-            commandRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { recognizer ->
-                recognizer.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) {
-                        web.evaluateJavascript("window.setAssistantStatus && window.setAssistantStatus('اتكلم، أنا سامعك')", null)
-                    }
-                    override fun onBeginningOfSpeech() {}
-                    override fun onRmsChanged(rmsdB: Float) {}
-                    override fun onBufferReceived(buffer: ByteArray?) {}
-                    override fun onEndOfSpeech() {}
-                    override fun onError(error: Int) {
-                        restoreAudioRoute()
-                        web.evaluateJavascript("window.setAssistantStatus && window.setAssistantStatus('ماسمعتش كلام واضح. اضغط زر السماعة وجرّب تاني')", null)
-                        releaseCommandRecognizer()
-                        restartWakeListenerIfNeeded()
-                    }
-                    override fun onResults(results: Bundle?) {
-                        restoreAudioRoute()
-                        val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                        releaseCommandRecognizer()
-                        if (phrase.isNotBlank()) dispatchPhrase(phrase)
-                        else web.evaluateJavascript("window.setAssistantStatus && window.setAssistantStatus('ماوصلنيش كلام. جرّب تاني')", null)
-                        restartWakeListenerIfNeeded()
-                    }
-                    override fun onPartialResults(partialResults: Bundle?) {}
-                    override fun onEvent(eventType: Int, params: Bundle?) {}
-                })
-                val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-EG")
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-EG")
-                    putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
-                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                    putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
-                }
-                recognizer.startListening(request)
-            }
+            val status = org.json.JSONObject.quote("سليم بيتصل بالمحادثة الصوتية")
+            web.evaluateJavascript("window.setAssistantStatus && window.setAssistantStatus($status)", null)
+            ContextCompat.startForegroundService(
+                this,
+                Intent(this, WakeWordService::class.java).setAction(WakeWordService.ACTION_START_LIVE)
+            )
         } catch (e: Exception) {
-            restoreAudioRoute()
-            Toast.makeText(this, "تعذر تشغيل ميكروفون السماعة: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
-            restartWakeListenerIfNeeded()
+            Toast.makeText(this, "تعذر تشغيل المحادثة الصوتية: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
         }
     }
 
