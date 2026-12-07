@@ -42,6 +42,7 @@ class MainActivity : Activity() {
     private var pendingVoicePhrase: String? = null
     private var pageLoaded = false
     private var restartWakeAfterAssistant = false
+    private var bluetoothPermissionAsked = false
     private var previousAudioMode = AudioManager.MODE_NORMAL
     private var audioManager: AudioManager? = null
 
@@ -207,6 +208,14 @@ class MainActivity : Activity() {
             Toast.makeText(this, "خدمة التعرف على الكلام غير متاحة. فعّل خدمة Google Speech في الهاتف.", Toast.LENGTH_LONG).show()
             return
         }
+        if (Build.VERSION.SDK_INT >= 31 &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED &&
+            !bluetoothPermissionAsked) {
+            bluetoothPermissionAsked = true
+            pendingAssistantInvocation = true
+            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), requestCode)
+            return
+        }
         if (WakeWordService.isRunning && !restartWakeAfterAssistant) {
             restartWakeAfterAssistant = true
             stopService(Intent(this, WakeWordService::class.java))
@@ -300,6 +309,9 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, results)
         if (requestCode != this.requestCode) return
+        if (Build.VERSION.SDK_INT >= 31 && permissions.contains(Manifest.permission.BLUETOOTH_CONNECT)) {
+            bluetoothPermissionAsked = true
+        }
         val audioGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (!audioGranted) {
             pendingAssistantInvocation = false
