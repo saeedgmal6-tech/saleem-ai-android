@@ -134,7 +134,8 @@ document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>handle(b.dataset.
 $('#mic').onclick=()=>{if(window.SaleemAndroid)window.SaleemAndroid.startVoiceCapture();else status('الميكروفون متاح داخل التطبيق')};
 $('#assistantRole').onclick=()=>{if(window.SaleemAndroid)window.SaleemAndroid.requestAssistantRole()};
 $('#go').onclick=()=>{$('#start').style.display='none';if(window.SaleemAndroid){window.SaleemAndroid.startWake();status('سليم بيجهز الميكروفون')}else status('جاهز')};
-$('#saveKey').onclick=()=>{let key=$('#apiKey').value.trim();if(!key){$('#keyHint').textContent='الصق مفتاح Gemini API أولاً.';return}if(window.SaleemAndroid){window.SaleemAndroid.saveApiKey(key);$('#apiKey').value='';$('#keyHint').textContent='تم إرسال المفتاح للحفظ المشفّر على الجهاز.';status('تم إعداد الذكاء الاصطناعي')}};
+$('#saveKey').onclick=()=>{let key=$('#apiKey').value.trim();if(!key){$('#keyHint').textContent='الصق مفتاح Gemini API أولاً.';return}if(window.SaleemAndroid){$('#saveKey').disabled=true;$('#keyHint').textContent='جاري اختبار المفتاح مع خوادم Google…';status('جاري التحقق');window.SaleemAndroid.saveApiKey(key)}};
+window.onKeyResult=(ok,message)=>{$('#saveKey').disabled=false;$('#keyHint').textContent=message;if(ok){$('#apiKey').value='';status('المفتاح متصل')}else status('تعذر التحقق من المفتاح')};
 $('#clearKey').onclick=()=>{if(window.SaleemAndroid){window.SaleemAndroid.clearApiKey();$('#keyHint').textContent='تم مسح المفتاح من هذا الجهاز.';status('تم مسح المفتاح')}};
 if(window.SaleemAndroid&&window.SaleemAndroid.hasApiKey())$('#keyHint').textContent='مفتاح Gemini محفوظ بشكل مشفّر على هذا الجهاز.';
 </script>
