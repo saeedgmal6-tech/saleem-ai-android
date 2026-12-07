@@ -46,7 +46,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
  }
  function playForMood(){
   if(!mixer||!model)return;
-  const wanted=mood==='run'?'Run':mood==='walk'?'Walk':mood==='dance'?'Special':'Idle';
+  const wanted=mood==='run'?'Run':mood==='walk'?'Walk':'Idle';
   const key=Object.keys(actions).find(k=>k.toLowerCase()===wanted.toLowerCase())||Object.keys(actions).find(k=>k.toLowerCase()==='idle');
   if(!key)return;
   const next=actions[key];if(activeAction===next)return;
@@ -58,8 +58,8 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   loader.load('https://gobkit.com/freebies/human015/OfficeWorker.glb',gltf=>{
    model=gltf.scene;scene.add(model);
    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
-   model.position.sub(center);const height=Math.max(size.y,.1);model.scale.setScalar(2.65/height);
-   model.position.y=0;
+   const height=Math.max(size.y,.1),scale=2.65/height;model.scale.setScalar(scale);
+   model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
    model.traverse(o=>{if(o.isMesh){o.frustumCulled=false;if(o.material){o.material.metalness=0;o.material.roughness=.82}}});
    mixer=new THREE.AnimationMixer(model);
    gltf.animations.forEach(clip=>{actions[clip.name]=mixer.clipAction(clip)});
@@ -80,7 +80,7 @@ import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/
   for(let i=0;i<8;i++){const d=new THREE.Mesh(new THREE.ConeGeometry(.025,.13,8),dropMat);d.position.set(-.27+(i%4)*.18,2.55-Math.floor(i/4)*.22,0);cloud.add(d);rain.push(d)}
   const resize=()=>{const w=canvas.clientWidth||138,h=canvas.clientHeight||194;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};new ResizeObserver(resize).observe(document.body);resize();
   clock=new THREE.Clock();loadHuman();
-  const animate=()=>{requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;if(mixer)mixer.update(dt);if(fallback&&fallback.visible){fallback.position.y=.02+Math.sin(t*1.8)*(mood==='dance'?.12:(mood==='walk'||mood==='run')?.09:.025);fallback.rotation.z=mood==='dance'?Math.sin(t*3.8)*.2:0}if(model){model.rotation.y=moveDirection<0?Math.PI:0;if(mood==='dance')model.rotation.z=Math.sin(t*3.5)*.07;else model.rotation.z=0}cloud.visible=mood==='sad';rain.forEach((d,i)=>{d.position.y=2.55-Math.floor(i/4)*.22-((t*.65+i*.13)%0.45)});renderer.render(scene,camera)};animate();
+  const animate=()=>{requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;if(mixer)mixer.update(dt);if(fallback&&fallback.visible){fallback.position.y=.02+Math.sin(t*1.8)*(mood==='dance'?.12:(mood==='walk'||mood==='run')?.09:.025);fallback.rotation.z=mood==='dance'?Math.sin(t*3.8)*.2:0}if(model){model.rotation.y=moveDirection<0?Math.PI:0;if(mood==='dance'){model.rotation.z=Math.sin(t*3.5)*.11;model.position.y=Math.abs(Math.sin(t*3.5))*.045}else{model.rotation.z=0;model.position.y=0}}cloud.visible=mood==='sad';rain.forEach((d,i)=>{d.position.y=2.55-Math.floor(i/4)*.22-((t*.65+i*.13)%0.45)});renderer.render(scene,camera)};animate();
  }catch(e){document.body.style.background='rgba(28,18,40,.35)'}
  window.setMood=value=>{mood=value||'idle';playForMood()};
  window.setDirection=direction=>{moveDirection=direction<0?-1:1;if(fallback)fallback.scale.x=moveDirection};
