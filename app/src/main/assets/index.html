@@ -47,67 +47,59 @@ button{font:inherit;cursor:pointer}#shortcuts button{white-space:nowrap;backgrou
  </details>
 </div>
 <div id="start"><section><h1>أهلاً بيك 👋</h1><p>أنا سليم، مساعدك الشخصي. تقدر تكلمني من ميكروفون السماعة، أو تضغط زر المساعد بعد تعييني كمساعد افتراضي.</p><button id="go">ابدأ</button></section></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
+<script type="module">
+import * as THREE from "./vendor/three.module.js";
+import { GLTFLoader } from "./vendor/loaders/GLTFLoader.js";
 const $=s=>document.querySelector(s),status=s=>$('#status').textContent=s;
-const canvas=$('#scene');let renderer,scene,camera,avatar,head,armL,armR,clock;
+const canvas=$('#scene');
+let renderer,scene,camera,mainModel,mainMixer,mainClock,mainActions={},mainAction=null,mainMood='idle';
 try{
- renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
- scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(34,innerWidth/innerHeight,.1,100);camera.position.set(0,1.78,12.2);camera.lookAt(0,1.55,0);
- scene.add(new THREE.HemisphereLight(0xffe8d8,0x24152e,1.5));
- let keyLight=new THREE.DirectionalLight(0xffd2a0,2.1);keyLight.position.set(-3,5,5);scene.add(keyLight);
- let rim=new THREE.DirectionalLight(0x8d6ca8,1.1);rim.position.set(3,3,-4);scene.add(rim);
- const mat=(c,r=.72,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:metal});
- const skin=mat(0xb97858,.82),skinLight=mat(0xd39470),hair=mat(0x211713),hairHi=mat(0x33221b),jacket=mat(0x24212b,.8),shirt=mat(0xe9e1d7),tie=mat(0x98633f),pants=mat(0x181720),shoe=mat(0x09090d,.45),white=mat(0xf8f3eb),iris=mat(0x4a3024),black=mat(0x100d0c,.3);
- const ell=(p,x,y,z,sx,sy,sz,m)=>{let o=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);p.add(o);return o};
- const cyl=(p,x,y,z,rt,rb,h,m)=>{let o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,24),m);o.position.set(x,y,z);p.add(o);return o};
- const box=(p,x,y,z,w,h,d,m)=>{let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);p.add(o);return o};
- avatar=new THREE.Group();scene.add(avatar);
- // Torso, neck and tailored jacket
- box(avatar,0,1.56,0,.78,.92,.38,jacket);
- box(avatar,0,1.57,.205,.37,.77,.045,shirt);
- cyl(avatar,0,2.04,0,.13,.13,.22,skin);
- // Jacket lapels and tie
- let lapelL=box(avatar,-.17,1.77,.235,.19,.48,.035,jacket);lapelL.rotation.z=-.28;
- let lapelR=box(avatar,.17,1.77,.235,.19,.48,.035,jacket);lapelR.rotation.z=.28;
- let knot= new THREE.Mesh(new THREE.ConeGeometry(.065,.12,4),tie);knot.position.set(0,1.88,.25);avatar.add(knot);
- let tieBody=box(avatar,0,1.63,.25,.07,.32,.025,tie);
- // Head with ears, jaw, eyes, brows, nose and mouth
- head=new THREE.Group();head.position.set(0,2.37,.02);avatar.add(head);
- ell(head,0,0,0,.37,.47,.32,skin);
- ell(head,0,-.19,.025,.29,.22,.285,skinLight);
- ell(head,-.37,-.02,0,.075,.12,.075,skin);ell(head,.37,-.02,0,.075,.12,.075,skin);
- // Hair cap and side locks
- ell(head,0,.29,-.025,.38,.22,.33,hair);
- ell(head,-.29,.14,.06,.105,.23,.23,hair);
- ell(head,.29,.14,.06,.105,.23,.23,hair);
- for(let i=0;i<7;i++){let x=-.27+i*.09;ell(head,x,.39+Math.sin(i*.8)*.035,.08,.075,.105,.12,i%2?hair:hairHi)}
- // eyes and eyebrows
- for(const x of [-.135,.135]){
-  ell(head,x,.035,.282,.075,.047,.026,white);
-  ell(head,x,.035,.308,.028,.033,.014,iris);
-  ell(head,x,.035,.32,.013,.019,.009,black);
-  let brow=box(head,x,.12,.285,.13,.025,.035,hair);brow.rotation.z=x<0?-.08:.08;
+ renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+ scene=new THREE.Scene();
+ camera=new THREE.PerspectiveCamera(34,innerWidth/innerHeight,.1,100);
+ camera.position.set(0,1.5,5.8);camera.lookAt(0,1.3,0);
+ scene.add(new THREE.HemisphereLight(0xffe8d8,0x24152e,1.55));
+ const keyLight=new THREE.DirectionalLight(0xffd2a0,2.0);keyLight.position.set(-3,5,5);scene.add(keyLight);
+ const rim=new THREE.DirectionalLight(0x8d6ca8,1.15);rim.position.set(3,3,-4);scene.add(rim);
+ const floor=new THREE.Mesh(new THREE.CircleGeometry(1.0,48),new THREE.MeshBasicMaterial({color:0x090613,transparent:true,opacity:.35}));
+ floor.rotation.x=-Math.PI/2;floor.position.y=.025;scene.add(floor);
+ const loader=new GLTFLoader();
+ const modelDataUri='data:model/gltf-binary;base64,Z2xURgIAAAAcrwYAsG4AAEpTT057ImFzc2V0Ijp7ImdlbmVyYXRvciI6IkNP';
+ loader.load(modelDataUri,gltf=>{
+  mainModel=gltf.scene;scene.add(mainModel);
+  const bounds=new THREE.Box3().setFromObject(mainModel),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+  const scale=2.55/Math.max(size.y,.01);mainModel.scale.setScalar(scale);
+  mainModel.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+  mainModel.traverse(o=>{if(o.isMesh){o.frustumCulled=false;if(o.material){o.material.metalness=0;o.material.roughness=.82}}});
+  mainMixer=new THREE.AnimationMixer(mainModel);
+  gltf.animations.forEach((clip,i)=>{mainActions[clip.name|| (i===0?'Walk':'Action'+i)]=mainMixer.clipAction(clip)});
+ },undefined,()=>status('تعذر تحميل نموذج الشخصية'));
+ function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.position.z=innerWidth<600?5.8:5.2;camera.updateProjectionMatrix()}
+ addEventListener('resize',resize);resize();
+ mainClock=new THREE.Clock();
+ function animate(){
+  requestAnimationFrame(animate);const t=mainClock.getElapsedTime(),dt=Math.min(mainClock.getDelta(),.05);
+  if(mainMixer)mainMixer.update(dt);
+  if(mainModel){
+   mainModel.rotation.y=Math.sin(t*.25)*.045;
+   mainModel.position.y=mainMood==='sad'?.035:Math.sin(t*1.7)*.018;
+   mainModel.rotation.z=mainMood==='sad'?.035:0;
+  }
+  renderer.render(scene,camera);
  }
- // Nose and mouth
- ell(head,0,-.055,.315,.045,.075,.07,skinLight);
- ell(head,0,-.205,.286,.095,.025,.018,mat(0x78413b));
- ell(head,-.04,-.27,.245,.035,.012,.012,mat(0x85534a));ell(head,.04,-.27,.245,.035,.012,.012,mat(0x85534a));
- // Arms with cuffs and hands
- armL=new THREE.Group();armL.position.set(-.43,1.9,0);avatar.add(armL);
- cyl(armL,0,-.29,0,.105,.13,.57,jacket);cyl(armL,0,-.59,.005,.105,.105,.12,shirt);ell(armL,0,-.73,.02,.105,.14,.105,skin);
- armR=new THREE.Group();armR.position.set(.43,1.9,0);avatar.add(armR);
- cyl(armR,0,-.29,0,.105,.13,.57,jacket);cyl(armR,0,-.59,.005,.105,.105,.12,shirt);ell(armR,0,-.73,.02,.105,.14,.105,skin);
- // Legs and shoes
- for(const x of [-.2,.2]){
-  cyl(avatar,x,.73,0,.13,.15,.77,pants);
-  ell(avatar,x,.18,.11,.145,.1,.27,shoe);
-  box(avatar,x,.2,.28,.2,.07,.04,mat(0x2a272d,.45));
+ animate();
+}catch(e){status('تعذر تشغيل العرض ثلاثي الأبعاد')}
+function setMainMood(mood){
+ mainMood=mood||'idle';
+ if(!mainMixer)return;
+ if(mainAction){mainAction.fadeOut(.2);mainAction=null}
+ if(mainMood==='walk'||mainMood==='run'){
+  const action=mainActions.Walk||Object.values(mainActions)[0];
+  if(action){action.reset().fadeIn(.2).play();action.timeScale=mainMood==='run'?1.8:1;mainAction=action}
  }
- let floor=new THREE.Mesh(new THREE.CircleGeometry(1.0,48),new THREE.MeshBasicMaterial({color:0x090613,transparent:true,opacity:.42}));floor.rotation.x=-Math.PI/2;floor.position.y=.025;scene.add(floor);
- function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.position.z=innerWidth<600?12.2:10.8;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();
- clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let t=clock.getElapsedTime();avatar.scale.setScalar(.82);avatar.position.y=.035+Math.sin(t*1.7)*.025;head.rotation.y=Math.sin(t*.55)*.09;armL.rotation.z=Math.sin(t*1.7)*.025;armR.rotation.z=-Math.sin(t*1.7)*.025;renderer.render(scene,camera)}animate();
-}catch(e){status('وضع عرض مبسط')}
+}
+window.setMainAvatarMood=setMainMood;
 function say(text){$('#reply').textContent=text;if(window.SaleemAndroid){try{window.SaleemAndroid.speak(text);return}catch(e){}}}
 function openApp(name){if(window.SaleemAndroid){window.SaleemAndroid.openApp(name);return true}return false}
 function askAi(prompt){status('متصل');if(window.SaleemAndroid){window.SaleemAndroid.askAi(prompt)}else onAiReply('الذكاء الاصطناعي متاح داخل تطبيق أندرويد بعد إضافة مفتاح API.')}
