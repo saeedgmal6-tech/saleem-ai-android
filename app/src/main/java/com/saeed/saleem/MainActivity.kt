@@ -378,8 +378,8 @@ class MainActivity : Activity() {
         private var player: MediaPlayer? = null
 
         @JavascriptInterface fun speak(text: String) {
-            if (ApiKeyVault.hasKey(activity)) {
-                GeminiClient.speak(activity, text) { bytes ->
+            if (Assistant.hasKey(activity)) {
+                Assistant.speak(activity, text) { bytes ->
                     runOnUiThread {
                         if (bytes != null) {
                             try {
@@ -418,20 +418,20 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun askAi(prompt: String) {
-            if (!ApiKeyVault.hasKey(activity)) {
-                val message = org.json.JSONObject.quote("لسه محتاج تضيف مفتاح Gemini من إعدادات سليم.")
+            if (!Assistant.hasKey(activity)) {
+                val message = org.json.JSONObject.quote("لسه محتاج تضيف مفتاح من إعدادات سليم (Groq أو Gemini).")
                 web.post { web.evaluateJavascript("window.onAiReply && window.onAiReply($message)", null) }
                 return
             }
-            GeminiClient.ask(activity, prompt) { answer ->
+            Assistant.ask(activity, prompt) { answer ->
                 val safe = org.json.JSONObject.quote(answer)
                 web.post { web.evaluateJavascript("window.onAiReply && window.onAiReply($safe)", null) }
             }
         }
 
         @JavascriptInterface fun saveApiKey(key: String) {
-            web.post { web.evaluateJavascript("window.onKeyResult && window.onKeyResult(false, 'جاري التحقق من المفتاح مع Google…')", null) }
-            GeminiClient.validateApiKey(activity, key) { success, message ->
+            web.post { web.evaluateJavascript("window.onKeyResult && window.onKeyResult(false, 'جاري اختبار المفتاح…')", null) }
+            Assistant.validate(activity, key) { success, message ->
                 val safe = org.json.JSONObject.quote(message)
                 web.post {
                     web.evaluateJavascript("window.onKeyResult && window.onKeyResult($success, $safe)", null)

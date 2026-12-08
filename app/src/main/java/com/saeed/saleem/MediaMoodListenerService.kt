@@ -79,12 +79,12 @@ class MediaMoodListenerService : NotificationListenerService() {
         if (track == lastTrack && SystemClock.elapsedRealtime() - lastAnalysisAt < 120000L) return
         lastTrack = track
         lastAnalysisAt = SystemClock.elapsedRealtime()
-        if (!ApiKeyVault.hasKey(this)) {
+        if (!Assistant.hasKey(this)) {
             publishMood("idle")
             return
         }
         val prompt = "أنت محلل موسيقي. استنتج المزاج الأقرب للأغنية من بياناتها فقط، ولا تدّع أنك سمعت الصوت. العنوان: $title. الفنان: $artist. أجب بكلمة واحدة فقط: حزين أو مبهج أو هادئ أو محايد."
-        GeminiClient.ask(this, prompt) { answer ->
+        Assistant.ask(this, prompt) { answer ->
             val value = answer.lowercase()
             val mood = when {
                 value.contains("حزين") -> "sad"

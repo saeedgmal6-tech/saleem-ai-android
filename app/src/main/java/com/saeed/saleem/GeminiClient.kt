@@ -162,35 +162,7 @@ object GeminiClient {
         }
     }
 
-    private fun buildTools(): JSONArray {
-        val declarations = JSONArray()
-        declarations.put(functionDeclaration("open_app", "Open an installed app on the user's phone.",
-            JSONObject().put("type", "OBJECT")
-                .put("properties", JSONObject().put("app", JSONObject()
-                    .put("type", "STRING")
-                    .put("enum", JSONArray(listOf("youtube", "whatsapp", "gmail", "maps", "chrome")))))
-                .put("required", JSONArray().put("app"))))
-        declarations.put(functionDeclaration("web_search", "Open a Google web search for the requested query.",
-            JSONObject().put("type", "OBJECT")
-                .put("properties", JSONObject().put("query", JSONObject().put("type", "STRING")))
-                .put("required", JSONArray().put("query"))))
-        declarations.put(functionDeclaration("avatar_action", "Change Saleem's avatar animation when the user asks it to walk, run, dance, or stop.",
-            JSONObject().put("type", "OBJECT")
-                .put("properties", JSONObject().put("action", JSONObject()
-                    .put("type", "STRING")
-                    .put("enum", JSONArray(listOf("walk", "run", "dance", "idle")))))
-                .put("required", JSONArray().put("action"))))
-        declarations.put(functionDeclaration("set_reminder", "Schedule a reminder after a number of seconds.",
-            JSONObject().put("type", "OBJECT")
-                .put("properties", JSONObject()
-                    .put("seconds", JSONObject().put("type", "INTEGER"))
-                    .put("message", JSONObject().put("type", "STRING")))
-                .put("required", JSONArray(listOf("seconds", "message")))))
-        return JSONArray().put(JSONObject().put("functionDeclarations", declarations))
-    }
-
-    private fun functionDeclaration(name: String, description: String, parameters: JSONObject): JSONObject =
-        JSONObject().put("name", name).put("description", description).put("parameters", parameters)
+    private fun buildTools(): JSONArray = AiTools.geminiTools()
 
     private fun generateContent(key: String, contents: JSONArray, tools: JSONArray): JSONObject {
         val body = JSONObject()
@@ -299,51 +271,7 @@ object GeminiClient {
         return header.array() + pcm
     }
 
-    private fun executeTool(context: Context, name: String, args: JSONObject): String {
-        return when (name) {
-            "open_app" -> {
-                val app = args.optString("app")
-                val packages = mapOf(
-                    "youtube" to "com.google.android.youtube",
-                    "whatsapp" to "com.whatsapp",
-                    "gmail" to "com.google.android.gm",
-                    "maps" to "com.google.android.apps.maps",
-                    "chrome" to "com.android.chrome"
-                )
-                val pkg = packages[app] ?: return "التطبيق غير مدعوم."
-                val launch = context.packageManager.getLaunchIntentForPackage(pkg) ?: return "التطبيق غير مثبت."
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(launch)
-                "تم فتح التطبيق."
-            }
-            "web_search" -> {
-                val query = args.optString("query").trim()
-                if (query.isBlank()) return "لم يصلني نص البحث."
-                val uri = Uri.parse("https://www.google.com/search?q=" + Uri.encode(query))
-                context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                "تم فتح البحث."
-            }
-            "avatar_action" -> {
-                val action = args.optString("action", "idle")
-                val state = if (action in listOf("walk", "run", "dance")) action else "idle"
-                context.sendBroadcast(Intent(WakeWordService.ACTION_AVATAR_STATE)
-                    .setPackage(context.packageName)
-                    .putExtra(WakeWordService.EXTRA_STATE, state))
-                when (state) {
-                    "walk" -> "بدأت أمشي قدامك."
-                    "run" -> "بدأت أجري."
-                    "dance" -> "يلا نرقص!"
-                    else -> "وقفت الحركة."
-                }
-            }
-            "set_reminder" -> {
-                val seconds = args.optInt("seconds", 0)
-                val message = args.optString("message").ifBlank { "حان موعد التذكير" }
-                if (seconds < 5) return "مدة التذكير قصيرة جداً."
-                ReminderScheduler.schedule(context, seconds, message)
-                "تم ضبط التذكير."
-            }
-            else -> "الأمر غير مدعوم."
-        }
-    }
+    private fun executeTool(context: Context, name: String, args: JSONObject): String =
+        AiTools.execute(context, name, args)
+
 }

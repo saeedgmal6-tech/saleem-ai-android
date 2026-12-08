@@ -50,6 +50,8 @@ class WakeWordService : Service(), RecognitionListener {
     private lateinit var audioManager: AudioManager
     private var previousAudioMode = AudioManager.MODE_NORMAL
     private var speaking = false
+    private var awaitingCommand = false
+    private var replySeq = 0
     private var mediaPlayer: MediaPlayer? = null
     private var speech: TextToSpeech? = null
     private var speechReady = false
@@ -65,6 +67,12 @@ class WakeWordService : Service(), RecognitionListener {
                 speech?.let { engine ->
                     engine.setLanguage(Locale("ar", "EG"))
                     engine.voices?.firstOrNull { it.locale.language == "ar" && it.locale.country.equals("EG", true) }?.let { engine.voice = it }
+                    engine.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) {}
+                        override fun onDone(utteranceId: String?) { handler.post { if (speaking) finishBackgroundReply() } }
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(utteranceId: String?) { handler.post { if (speaking) finishBackgroundReply() } }
+                    })
                     speechReady = true
                 }
             }
@@ -244,8 +252,18 @@ class WakeWordService : Service(), RecognitionListener {
     override fun onResults(results: android.os.Bundle?) {
         active = false
         restoreAudioRoute()
-        val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-        val handled = phrase?.let { processPhrase(it) } ?: false
+        val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+        if (awaitingCommand) {
+            awaitingCommand = false
+            if (phrase.isNotBlank()) {
+                answerInBackground(phrase)
+                return
+            }
+            notifyStatus("مكنتش سامعك، جرّب تاني")
+            scheduleRestart()
+            return
+        }
+        val handled = phrase.let { processPhrase(it) }
         if (!handled) scheduleRestart()
     }
 
@@ -265,7 +283,7 @@ class WakeWordService : Service(), RecognitionListener {
         .replace(Regex("\\s+"), " ").trim()
 
     private fun processPhrase(raw: String): Boolean {
-        if (liveSession != null || stopping) return true
+        if (liveSession != null || stopping || speaking) return true
         val text = normalize(raw)
         val aliases = listOf("يا سليم", "سليم", "يا سلييم")
         val alias = aliases.firstOrNull { text.contains(it) } ?: return false
@@ -273,6 +291,18 @@ class WakeWordService : Service(), RecognitionListener {
         if (command.isNotBlank() && runNativeShortcut(command)) {
             setAvatarState("happy")
             return false
+        }
+        if (!Assistant.supportsLiveVoice(this)) {
+            // Groq (or any non-Gemini key): listen to the next sentence, then answer.
+            if (command.isNotBlank()) {
+                answerInBackground(command)
+                return true
+            }
+            awaitingCommand = true
+            retryDelay = 1500L
+            notifyStatus("سليم سامعك — اسألني أي حاجة")
+            speakFallback("أيوه؟ أنا سامعك.")
+            return true
         }
         val livePrompt = command.ifBlank { "المستخدم ناداك للتو بقول يا سليم. رد عليه بجملة مصرية قصيرة تؤكد إنك معاه، وبعدها استمع له." }
         startLiveConversation(livePrompt)
@@ -291,11 +321,27 @@ class WakeWordService : Service(), RecognitionListener {
         }
         val key = ApiKeyVault.read(this)
         if (key.isNullOrBlank()) {
-            notifyLiveStatus("أضف مفتاح Gemini API من إعدادات سليم أولاً.")
-            speakFallback("محتاج تضيف مفتاح Gemini من إعدادات سليم الأول.")
+            notifyLiveStatus("أضف مفتاح Groq أو Gemini من إعدادات سليم أولاً.")
+            speakFallback("محتاج تضيف مفتاح من إعدادات سليم الأول.")
             val open = Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             try { startActivity(open) } catch (_: Exception) {}
+            return
+        }
+        if (!Assistant.supportsLiveVoice(this)) {
+            // One listening turn with the phone recogniser, then a normal answer.
+            if (!firstPrompt.isNullOrBlank()) {
+                answerInBackground(firstPrompt)
+                return
+            }
+            awaitingCommand = true
+            retryDelay = 1500L
+            setAvatarState("listening")
+            notifyLiveStatus("سليم سامعك — اتكلم")
+            active = false
+            handler.removeCallbacks(restartRunnable)
+            try { recognizer?.cancel() } catch (_: Exception) {}
+            startListening()
             return
         }
         active = false
@@ -394,22 +440,26 @@ class WakeWordService : Service(), RecognitionListener {
     }
 
     private fun answerInBackground(command: String) {
+        if (command.isBlank()) {
+            scheduleRestart()
+            return
+        }
         speaking = true
         active = false
         setAvatarState("idle")
         notifyStatus("سليم معاك")
-        if (!ApiKeyVault.hasKey(this)) {
-            speakFallback("محتاج تضيف مفتاح Gemini API من إعدادات سليم الأول.")
+        if (!Assistant.hasKey(this)) {
+            speakFallback("محتاج تضيف مفتاح من إعدادات سليم الأول.")
             return
         }
-        GeminiClient.ask(this, command) { answer ->
+        Assistant.ask(this, command) { answer ->
             handler.post {
                 if (stopping) return@post
                 val normalized = normalize(answer)
                 val sad = listOf("حزين", "زعلان", "آسف", "صعب", "فقد", "وحيد", "مؤلم").any { normalized.contains(it) }
                 setAvatarState(if (sad) "sad" else "speaking")
                 notifyStatus("سليم بيرد عليك…")
-                GeminiClient.speak(this, answer) { audio ->
+                Assistant.speak(this, answer) { audio ->
                     handler.post {
                         if (stopping) return@post
                         if (audio != null) playBackgroundAudio(audio, answer) else speakFallback(answer)
@@ -447,8 +497,11 @@ class WakeWordService : Service(), RecognitionListener {
         if (speechReady && speech != null) {
             speaking = true
             setAvatarState("speaking")
-            speech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "saleem-bg")
-            handler.postDelayed({ finishBackgroundReply() }, (text.length * 95L).coerceIn(1800L, 14000L))
+            val seq = ++replySeq
+            speech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "saleem-bg-$seq")
+            handler.postDelayed({
+                if (seq == replySeq && speaking) finishBackgroundReply()
+            }, (text.length * 95L).coerceIn(1800L, 14000L))
         } else finishBackgroundReply()
     }
 

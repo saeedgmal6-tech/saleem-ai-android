@@ -39,10 +39,10 @@ button{font:inherit;cursor:pointer}#shortcuts button{white-space:nowrap;backgrou
  <details id="settings">
   <summary>إعدادات الذكاء الاصطناعي والصوت</summary>
   <div id="settingsPanel">
-   <input id="apiKey" type="password" autocomplete="off" placeholder="الصق مفتاح Gemini API هنا">
+   <input id="apiKey" type="password" autocomplete="off" placeholder="الصق مفتاح Groq (gsk_...) أو Gemini (AIza...)">
    <button class="smallBtn" id="saveKey">حفظ المفتاح</button>
    <button class="smallBtn" id="clearKey">مسح المفتاح</button>
-   <span id="keyHint">المفتاح يُشفّر ويُحفظ على هذا الهاتف فقط. لا ترسله في المحادثة ولا تضعه في GitHub. بعد الحفظ، يستخدم سليم Gemini للفهم وتوليد صوت طبيعي.</span>
+   <span id="keyHint">المفتاح بيتشفّر ويتحفظ على هذا الهاتف بس. لا تبعته في المحادثة ولا تحطه في GitHub. مفتاح Groq من console.groq.com/keys (يبدأ بـ gsk_) أو مفتاح Google AI Studio (يبدأ بـ AIza) — سليم بيستخدم اللي تلصقه.</span>
   </div>
  </details>
 </div>
@@ -81,7 +81,7 @@ function handle(raw){
 }
 window.handle=handle;
 window.handleVoiceCommand=(phrase)=>{$('#start').style.display='none';$('#input').value='';handle(phrase)};
-window.onAiReply=(text)=>{status('جاهز');say(text);if((text||'').includes('محتاج تضيف مفتاح Gemini')){$('#settings').open=true;$('#keyHint').textContent='أضف مفتاح Gemini API هنا مرة واحدة ليعمل الذكاء الاصطناعي.';$('#apiKey').focus();}};
+window.onAiReply=(text)=>{status('جاهز');say(text);if((text||'').includes('محتاج تضيف مفتاح')){$('#settings').open=true;$('#keyHint').textContent='أضف مفتاح Groq أو Gemini هنا مرة واحدة ليعمل الذكاء الاصطناعي.';$('#apiKey').focus();}};
 window.onLiveText=(text,isUser)=>{$('#reply').textContent=(isUser?'أنت: ':'سليم: ')+text;};
 window.setAssistantStatus=(text)=>{status(text);$('#start').style.display='none';if(text.includes('سامعك'))$('#reply').textContent='أنا سامعك، اتكلم براحتك.'};
 window.showAssistantReady=()=>{$('#start').style.display='none';$('#reply').textContent='أنا معاك. قول عايز إيه.';status('اضغط زر السماعة أو الميكروفون')};
@@ -93,9 +93,9 @@ $('#contacts').onclick=()=>{if(window.SaleemAndroid)window.SaleemAndroid.callCon
 $('#assistantRole').onclick=()=>{if(window.SaleemAndroid)window.SaleemAndroid.requestAssistantRole()};
 $('#musicAccess').onclick=()=>{if(window.SaleemAndroid)window.SaleemAndroid.openMusicAccessSettings();$('#reply').textContent='فعّل صلاحية الوصول إلى الإشعارات لسليم؛ عشان يقدر يعرف اسم الأغنية والفنان ويقدّر مزاجها.'};
 $('#go').onclick=()=>{$('#start').style.display='none';if(window.SaleemAndroid){window.SaleemAndroid.startWake();status('سليم بيجهز الميكروفون')}else status('جاهز')};
-$('#saveKey').onclick=()=>{let key=$('#apiKey').value.trim();if(!key){$('#keyHint').textContent='الصق مفتاح Gemini API أولاً.';return}if(window.SaleemAndroid){$('#saveKey').disabled=true;$('#keyHint').textContent='جاري اختبار المفتاح مع خوادم Google…';status('جاري التحقق');window.SaleemAndroid.saveApiKey(key)}};
+$('#saveKey').onclick=()=>{let key=$('#apiKey').value.trim();if(!key){$('#keyHint').textContent='الصق مفتاح Groq أو Gemini أولاً.';return}if(window.SaleemAndroid){$('#saveKey').disabled=true;$('#keyHint').textContent='جاري اختبار المفتاح…';status('جاري التحقق');window.SaleemAndroid.saveApiKey(key)}};
 window.onKeyResult=(ok,message)=>{$('#saveKey').disabled=false;$('#keyHint').textContent=message;if(ok){$('#apiKey').value='';status('المفتاح متصل')}else status('تعذر التحقق من المفتاح')};
 $('#clearKey').onclick=()=>{if(window.SaleemAndroid){window.SaleemAndroid.clearApiKey();$('#keyHint').textContent='تم مسح المفتاح من هذا الجهاز.';status('تم مسح المفتاح')}};
-if(window.SaleemAndroid&&window.SaleemAndroid.hasApiKey())$('#keyHint').textContent='مفتاح Gemini محفوظ بشكل مشفّر على هذا الجهاز.';
+if(window.SaleemAndroid&&window.SaleemAndroid.hasApiKey())$('#keyHint').textContent='مفتاح محفوظ بشكل مشفّر على هذا الجهاز.';
 </script>
 </body></html>
