@@ -18,11 +18,13 @@ import java.util.concurrent.ExecutorCompletionService
 
 object GeminiClient {
     private val executor = Executors.newCachedThreadPool()
+    // Fast models first: the big ones answer 503 "high demand" often enough that
+    // putting them first made the assistant feel dead.
     private val CHAT_MODELS = listOf(
-        "gemini-3.8-flash",
-        "gemini-3.5-flash",
+        "gemini-3.1-flash-lite",
         "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite"
+        "gemini-3.8-flash",
+        "gemini-3.5-flash"
     )
     private const val TTS_MODEL = "gemini-2.5-flash-preview-tts"
 
@@ -48,19 +50,11 @@ object GeminiClient {
                 stream.use { input -> input.copyTo(output) }
                 val response = String(output.toByteArray(), StandardCharsets.UTF_8)
                 if (status in 200..299) {
-                    val testBody = JSONObject()
-                        .put("contents", JSONArray().put(JSONObject()
-                            .put("role", "user")
-                            .put("parts", JSONArray().put(JSONObject().put("text", "قل: تم")))))
-                        .put("generationConfig", JSONObject().put("maxOutputTokens", 8))
-                    val testResponse = generateWithModelPool(clean, testBody)
-                    val testParts = testResponse.optJSONArray("candidates")?.optJSONObject(0)
-                        ?.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
-                    if (extractText(testParts).isBlank()) {
-                        throw IllegalStateException("المفتاح اتقبل، لكن Gemini لم يرجع استجابة اختبار. راجع صلاحية النماذج وحدود الاستخدام.")
-                    }
+                    // A reachable models list means the key is live. The old build also sent a
+                    // test message to the busiest models, so a good key was rejected whenever
+                    // Google was under load (503).
                     ApiKeyVault.save(context, clean)
-                    true to "المفتاح صحيح وتم حفظه بأمان على الهاتف. اختبار الصوت المباشر يتم عند بدء المحادثة، ولن يمنعك من حفظ مفتاح صالح."
+                    true to "المفتاح صحيح وتم حفظه بأمان على الهاتف. المحادثة الصوتية هتتأكد أول ما تبدأ."
                 } else {
                     val details = try {
                         JSONObject(response).optJSONObject("error")?.optString("message")
@@ -220,8 +214,8 @@ object GeminiClient {
         val connection = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
             .openConnection() as HttpURLConnection
         connection.requestMethod = "POST"
-        connection.connectTimeout = 20000
-        connection.readTimeout = 90000
+        connection.connectTimeout = 15000
+        connection.readTimeout = 30000
         connection.doOutput = true
         connection.setRequestProperty("x-goog-api-key", key)
         connection.setRequestProperty("Content-Type", "application/json")

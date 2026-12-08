@@ -19,6 +19,7 @@ object Assistant {
         return when {
             clean.startsWith("gsk_", true) -> AiProvider.GROQ
             clean.startsWith("AIza", true) -> AiProvider.GEMINI
+            clean.startsWith("AQ.", true) -> AiProvider.GEMINI
             else -> AiProvider.NONE
         }
     }

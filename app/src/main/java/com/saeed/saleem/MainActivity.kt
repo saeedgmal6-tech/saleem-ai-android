@@ -66,6 +66,15 @@ class MainActivity : Activity() {
                     val message = org.json.JSONObject.quote(intent.getStringExtra(WakeWordService.EXTRA_LIVE_TEXT).orEmpty())
                     web.post { web.evaluateJavascript("window.setAssistantStatus && window.setAssistantStatus($message)", null) }
                 }
+                WakeWordService.ACTION_AVATAR_STATE -> {
+                    val raw = intent.getStringExtra(WakeWordService.EXTRA_STATE).orEmpty()
+                    val mapped = when (raw) {
+                        "speaking", "listening", "thinking" -> raw
+                        else -> "idle"
+                    }
+                    val safe = org.json.JSONObject.quote(mapped)
+                    web.post { web.evaluateJavascript("window.setLiveState && window.setLiveState($safe)", null) }
+                }
                 WakeWordService.ACTION_LIVE_TRANSCRIPT -> {
                     val message = org.json.JSONObject.quote(intent.getStringExtra(WakeWordService.EXTRA_LIVE_TEXT).orEmpty())
                     val isUser = intent.getBooleanExtra(WakeWordService.EXTRA_LIVE_IS_USER, false)
@@ -132,6 +141,7 @@ class MainActivity : Activity() {
             addAction(WakeWordService.ACTION_WAKE)
             addAction(WakeWordService.ACTION_LIVE_STATUS)
             addAction(WakeWordService.ACTION_LIVE_TRANSCRIPT)
+            addAction(WakeWordService.ACTION_AVATAR_STATE)
         }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(wakeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else {
