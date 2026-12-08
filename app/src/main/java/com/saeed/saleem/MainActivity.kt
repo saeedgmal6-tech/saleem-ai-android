@@ -24,6 +24,9 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import androidx.webkit.WebViewAssetLoader
 import android.speech.tts.TextToSpeech
 import java.io.File
 import java.util.Locale
@@ -83,7 +86,13 @@ class MainActivity : Activity() {
         web.settings.allowUniversalAccessFromFileURLs = false
         web.settings.allowContentAccess = true
         web.webChromeClient = WebChromeClient()
+        val assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
         web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                return assetLoader.shouldInterceptRequest(request.url)
+            }
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 pageLoaded = true
@@ -98,6 +107,7 @@ class MainActivity : Activity() {
                 }
             }
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                if (url.startsWith("https://appassets.androidplatform.net/assets/")) return false
                 if (url.startsWith("https://") || url.startsWith("http://")) {
                     try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                     catch (_: Exception) { view.loadUrl(url) }
@@ -110,7 +120,7 @@ class MainActivity : Activity() {
         web.addJavascriptInterface(bridge, "SaleemAndroid")
         setContentView(web)
         registerWakeReceiver()
-        web.loadUrl("file:///android_asset/index.html")
+        web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
         handleIncomingIntent(intent)
     }
 
@@ -177,7 +187,7 @@ class MainActivity : Activity() {
         if (intent?.action == Intent.ACTION_ASSIST || intent?.getBooleanExtra(EXTRA_LISTEN_NOW, false) == true) {
             pendingAssistantInvocation = true
             web.evaluateJavascript("window.showAssistantReady && window.showAssistantReady()", null)
-            if (web.url?.contains("android_asset/index.html") == true) {
+            if (web.url?.endsWith("/assets/index.html") == true) {
                 pendingAssistantInvocation = false
                 web.postDelayed({ startAssistantCapture() }, 350)
             }
