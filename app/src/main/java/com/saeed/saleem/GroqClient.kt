@@ -176,6 +176,14 @@ object GroqClient {
         return ordered.take(3)
     }
 
+    /** Model ids the account can use right now; empty when the call fails. */
+    fun availableModels(key: String): List<String> =
+        try { modelIds(get(key, "/models").second) } catch (_: Exception) { emptyList() }
+
+    /** Best chat model for this key, used by the streaming voice loop. */
+    fun preferredChatModel(key: String): String =
+        candidateModels(key).firstOrNull() ?: PREFERRED_MODELS.first()
+
     private fun pickModel(ids: List<String>): String {
         val usable = ids.filter { id -> NON_CHAT_HINTS.none { id.contains(it, true) } }
         if (usable.isEmpty()) return ids.first()

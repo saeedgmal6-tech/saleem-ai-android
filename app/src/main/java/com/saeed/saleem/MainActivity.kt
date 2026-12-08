@@ -30,6 +30,7 @@ import androidx.webkit.WebViewAssetLoader
 import android.speech.tts.TextToSpeech
 import java.io.File
 import java.util.Locale
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 
@@ -49,6 +50,8 @@ class MainActivity : Activity() {
     private var pageLoaded = false
     private var restartWakeAfterAssistant = false
     private var bluetoothPermissionAsked = false
+    private var liveEngine: LiveVoiceEngine? = null
+    private var pendingLiveStart = false
     private var previousAudioMode = AudioManager.MODE_NORMAL
     private var audioManager: AudioManager? = null
 
@@ -297,6 +300,54 @@ class MainActivity : Activity() {
         }
     }
 
+    fun startLiveConversation() {
+        if (liveEngine != null) return
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingLiveStart = true
+            requestPermissions(requiredPermissions(false), requestCode)
+            return
+        }
+        if (Assistant.provider(this) != AiProvider.GROQ) {
+            // Gemini keys use the smoother realtime session inside the wake service.
+            startAssistantCapture()
+            return
+        }
+        val engine = LiveVoiceEngine(
+            this,
+            onUserText = { text ->
+                val safe = org.json.JSONObject.quote(text)
+                web.post { web.evaluateJavascript("window.onLiveText && window.onLiveText($safe, true)", null) }
+            },
+            onAssistantText = { text ->
+                val safe = org.json.JSONObject.quote(text)
+                web.post { web.evaluateJavascript("window.onLiveText && window.onLiveText($safe, false)", null) }
+            },
+            onState = { state ->
+                val safe = org.json.JSONObject.quote(state)
+                web.post { web.evaluateJavascript("window.setLiveState && window.setLiveState($safe)", null) }
+            },
+            onError = { message ->
+                val safe = org.json.JSONObject.quote(message)
+                web.post { web.evaluateJavascript("window.setAssistantStatus && window.setAssistantStatus($safe)", null) }
+            }
+        )
+        if (!engine.start()) {
+            engine.release()
+            Toast.makeText(this, "تعذر بدء المحادثة المباشرة", Toast.LENGTH_LONG).show()
+            return
+        }
+        liveEngine = engine
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    fun stopLiveConversation() {
+        liveEngine?.release()
+        liveEngine = null
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val safe = org.json.JSONObject.quote("idle")
+        web.post { web.evaluateJavascript("window.setLiveState && window.setLiveState($safe)", null) }
+    }
+
     private fun restartWakeListenerIfNeeded() {
         if (restartWakeAfterAssistant) {
             restartWakeAfterAssistant = false
@@ -345,6 +396,11 @@ class MainActivity : Activity() {
             Toast.makeText(this, "لازم تسمح بالميكروفون علشان سليم يسمعك", Toast.LENGTH_LONG).show()
             return
         }
+        if (pendingLiveStart) {
+            pendingLiveStart = false
+            startLiveConversation()
+            return
+        }
         if (pendingAssistantInvocation) {
             pendingAssistantInvocation = false
             startAssistantCapture()
@@ -362,7 +418,14 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
+    override fun onStop() {
+        if (liveEngine != null) stopLiveConversation()
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        liveEngine?.release()
+        liveEngine = null
         isActive = false
         restoreAudioRoute()
         releaseCommandRecognizer()
@@ -443,6 +506,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun hasApiKey(): Boolean = ApiKeyVault.hasKey(activity)
         @JavascriptInterface fun clearApiKey() { ApiKeyVault.clear(activity) }
         @JavascriptInterface fun startWake() { runOnUiThread { requestAndStartListening() } }
+        @JavascriptInterface fun startLive() { runOnUiThread { startLiveConversation() } }
+        @JavascriptInterface fun stopLive() { runOnUiThread { stopLiveConversation() } }
         @JavascriptInterface fun startVoiceCapture() { runOnUiThread { startAssistantCapture() } }
         @JavascriptInterface fun stopWake() { runOnUiThread { stopListening() } }
         @JavascriptInterface fun requestAssistantRole() { runOnUiThread { this@MainActivity.requestAssistantRole() } }
