@@ -116,15 +116,15 @@ class FloatingBubbleService : Service() {
         }
         val density = resources.displayMetrics.density
         val params = WindowManager.LayoutParams(
-            (138 * density).toInt(),
-            (194 * density).toInt(),
+            (174 * density).toInt(),
+            (238 * density).toInt(),
             overlayType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             android.graphics.PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = (12 * density).toInt()
-            y = (190 * density).toInt()
+            y = (210 * density).toInt()
         }
         overlayParams = params
 
