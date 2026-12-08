@@ -17,6 +17,9 @@ import android.view.WindowManager
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import androidx.webkit.WebViewAssetLoader
 
 class FloatingBubbleService : Service() {
     private var windowManager: WindowManager? = null
@@ -79,6 +82,9 @@ class FloatingBubbleService : Service() {
         }
 
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
         val view = WebView(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
             settings.javaScriptEnabled = true
@@ -89,6 +95,9 @@ class FloatingBubbleService : Service() {
             settings.allowUniversalAccessFromFileURLs = false
             settings.mediaPlaybackRequiresUserGesture = false
             webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                    return assetLoader.shouldInterceptRequest(request.url)
+                }
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     val safeMood = org.json.JSONObject.quote(mood)
@@ -110,7 +119,7 @@ class FloatingBubbleService : Service() {
                     }
                 }
             }, "AndroidOverlay")
-            loadUrl("file:///android_asset/floating_avatar.html")
+            loadUrl("https://appassets.androidplatform.net/assets/floating_avatar.html")
         }
 
         val overlayType = if (Build.VERSION.SDK_INT >= 26) {
