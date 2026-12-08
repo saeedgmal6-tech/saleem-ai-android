@@ -77,6 +77,10 @@ class MainActivity : Activity() {
         web.settings.domStorageEnabled = true
         web.settings.mediaPlaybackRequiresUserGesture = false
         web.settings.allowFileAccess = true
+        @Suppress("DEPRECATION")
+        web.settings.allowFileAccessFromFileURLs = true
+        @Suppress("DEPRECATION")
+        web.settings.allowUniversalAccessFromFileURLs = false
         web.settings.allowContentAccess = true
         web.webChromeClient = WebChromeClient()
         web.webViewClient = object : WebViewClient() {
