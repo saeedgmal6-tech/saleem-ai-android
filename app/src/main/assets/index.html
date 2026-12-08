@@ -125,7 +125,7 @@ function handle(raw){
 }
 window.handle=handle;
 window.handleVoiceCommand=(phrase)=>{$('#start').style.display='none';$('#input').value='';handle(phrase)};
-window.onAiReply=(text)=>{status('جاهز');say(text)};
+window.onAiReply=(text)=>{status('جاهز');say(text);if((text||'').includes('محتاج تضيف مفتاح Gemini')){$('#settings').open=true;$('#keyHint').textContent='أضف مفتاح Gemini API هنا مرة واحدة ليعمل الذكاء الاصطناعي.';$('#apiKey').focus();}};
 window.onLiveText=(text,isUser)=>{$('#reply').textContent=(isUser?'أنت: ':'سليم: ')+text;};
 window.setAssistantStatus=(text)=>{status(text);$('#start').style.display='none';if(text.includes('سامعك'))$('#reply').textContent='أنا سامعك، اتكلم براحتك.'};
 window.showAssistantReady=()=>{$('#start').style.display='none';$('#reply').textContent='أنا معاك. قول عايز إيه.';status('اضغط زر السماعة أو الميكروفون')};
