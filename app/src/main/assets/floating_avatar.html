@@ -15,7 +15,7 @@ import * as THREE from './vendor/three.module.js';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 (()=>{
  const canvas=document.getElementById('avatar');
- let renderer,scene,camera,fallback,mixer=null,model=null,clock,cloud,rain=[],mood='idle',actions={},activeAction=null,moveDirection=1;
+ let renderer,scene,camera,fallback,mixer=null,model=null,clock,cloud,rain=[],mood='idle',actions={},activeAction=null,moveDirection=1,danceBones={};
  const material=(color,roughness=.78)=>new THREE.MeshStandardMaterial({color,roughness});
  const skin=material(0xb97858),skinLight=material(0xd39470),hair=material(0x211713),jacket=material(0x282431),shirt=material(0xf0e8df),pants=material(0x191823),shoe=material(0x09090d),white=material(0xfff8ef),iris=material(0x4a3024),tie=material(0x98633f);
  const sphere=(parent,x,y,z,sx,sy,sz,mat)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),mat);o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o};
@@ -43,6 +43,10 @@ import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
  }
  function playForMood(){
   if(!mixer||!model)return;
+  if(mood==='idle'||mood==='sad'||mood==='dance'){
+   if(activeAction){activeAction.fadeOut(.2);activeAction=null}
+   return;
+  }
   const wanted=mood==='run'?'Run':mood==='walk'?'Walk':mood==='dance'?'Dance':'Idle';
   const key=Object.keys(actions).find(k=>k.toLowerCase()===wanted.toLowerCase())
     ||(mood==='run'?Object.keys(actions).find(k=>k.toLowerCase()==='walk'):null)
@@ -56,7 +60,7 @@ import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
    activeAction=next;
   }
   next.enabled=true;
-  next.timeScale=mood==='run'?1.85:mood==='sad'?.58:mood==='dance'?1.25:mood==='idle'?.12:1;
+  next.timeScale=mood==='run'?1.85:1;
   next.setLoop(THREE.LoopRepeat,Infinity);
  }
  function loadHuman(){
@@ -9801,7 +9805,15 @@ iUJLBlv/APhP/9kAAAA=
    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
    const height=Math.max(size.y,.1),scale=2.65/height;model.scale.setScalar(scale);
    model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
-   model.traverse(o=>{if(o.isMesh){o.frustumCulled=false;if(o.material){o.material.metalness=0;o.material.roughness=.82}}});
+   model.traverse(o=>{
+    if(o.isMesh){o.frustumCulled=false;if(o.material){o.material.metalness=0;o.material.roughness=.82}}
+    if(o.isBone){
+     const n=(o.name||'').toLowerCase();
+     if(n.includes('arm_joint_r')&&!danceBones.right)danceBones.right={bone:o,base:o.rotation.clone()};
+     if(n.includes('arm_joint_l')&&!danceBones.left)danceBones.left={bone:o,base:o.rotation.clone()};
+     if(n.includes('torso_joint_3'))danceBones.torso={bone:o,base:o.rotation.clone()};
+    }
+   });
    mixer=new THREE.AnimationMixer(model);
    gltf.animations.forEach((clip,index)=>{const name=clip.name|| (index===0?'Walk':'Action'+index);actions[name]=mixer.clipAction(clip)});
    if(fallback)fallback.visible=false;
@@ -9821,7 +9833,20 @@ iUJLBlv/APhP/9kAAAA=
   for(let i=0;i<8;i++){const d=new THREE.Mesh(new THREE.ConeGeometry(.025,.13,8),dropMat);d.position.set(-.27+(i%4)*.18,2.55-Math.floor(i/4)*.22,0);cloud.add(d);rain.push(d)}
   const resize=()=>{const w=canvas.clientWidth||138,h=canvas.clientHeight||194;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};new ResizeObserver(resize).observe(document.body);resize();
   clock=new THREE.Clock();loadHuman();
-  const animate=()=>{requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;if(mixer)mixer.update(dt);if(fallback&&fallback.visible){fallback.position.y=.02+Math.sin(t*1.8)*(mood==='dance'?.12:(mood==='walk'||mood==='run')?.09:.025);fallback.rotation.z=mood==='dance'?Math.sin(t*3.8)*.2:0}if(model){model.rotation.y=moveDirection>0?0:Math.PI;if(mood==='dance'){model.rotation.z=Math.sin(t*4.2)*.16;model.position.y=Math.abs(Math.sin(t*4.2))*.07}else if(mood==='sad'){model.rotation.z=.035;model.position.y=-.025}else if(mood==='idle'){model.rotation.z=Math.sin(t*1.4)*.012;model.position.y=Math.sin(t*1.8)*.012}else{model.rotation.z=0;model.position.y=0}}cloud.visible=mood==='sad';rain.forEach((d,i)=>{d.position.y=2.55-Math.floor(i/4)*.22-((t*.65+i*.13)%0.45)});renderer.render(scene,camera)};animate();
+  const animate=()=>{requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;if(mixer)mixer.update(dt);if(fallback&&fallback.visible){fallback.position.y=.02+Math.sin(t*1.8)*(mood==='dance'?.12:(mood==='walk'||mood==='run')?.09:.025);fallback.rotation.z=mood==='dance'?Math.sin(t*3.8)*.2:0}if(model){
+   model.rotation.y=moveDirection>0?0:Math.PI;
+   if(mood==='dance'){
+    const wave=Math.sin(t*5);
+    if(danceBones.left)danceBones.left.bone.rotation.z=danceBones.left.base.z+wave*.9;
+    if(danceBones.right)danceBones.right.bone.rotation.z=danceBones.right.base.z-wave*.9;
+    if(danceBones.torso)danceBones.torso.bone.rotation.y=danceBones.torso.base.y+Math.sin(t*2.5)*.18;
+    model.rotation.z=Math.sin(t*3.5)*.09;model.position.y=Math.abs(Math.sin(t*5))*.055;
+   }else{
+    Object.values(danceBones).forEach(x=>{x.bone.rotation.copy(x.base)});
+    model.rotation.z=mood==='sad'?.035:mood==='idle'?Math.sin(t*1.4)*.012:0;
+    model.position.y=mood==='sad'?-.025:mood==='idle'?Math.sin(t*1.8)*.012:0;
+   }
+  }cloud.visible=mood==='sad';rain.forEach((d,i)=>{d.position.y=2.55-Math.floor(i/4)*.22-((t*.65+i*.13)%0.45)});renderer.render(scene,camera)};animate();
  }catch(e){document.body.style.background='rgba(28,18,40,.35)'}
  window.setMood=value=>{mood=value||'idle';if(fallback)fallback.rotation.z=mood==='sad'?.07:0;playForMood()};
  window.setDirection=direction=>{moveDirection=direction<0?-1:1;if(fallback)fallback.scale.x=moveDirection};
